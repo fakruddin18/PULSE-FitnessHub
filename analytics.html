@@ -2,20 +2,37 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <title>Pulse | Analytics & Trends</title>
+  
+  <!-- Mobile & PWA Meta Tags -->
+  <meta name="theme-color" content="#050811">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pulse">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=4.1">
   <style>
-    /* Analytics & Chart Specific Styles */
+    /* Analytics & Modern Neon Chart Specific Styles */
     .chart-container-card {
       background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: var(--radius-lg);
-      padding: 28px;
+      padding: 30px;
       margin-bottom: 30px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
     }
     .chart-header {
       display: flex;
@@ -23,42 +40,141 @@
       align-items: center;
       margin-bottom: 24px;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 14px;
     }
     .chart-toggle-group {
       display: flex;
-      background: rgba(0, 0, 0, 0.3);
+      background: rgba(15, 23, 42, 0.8);
       padding: 4px;
       border-radius: var(--radius-pill);
-      border: 1px solid var(--border-subtle);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      gap: 4px;
     }
     .chart-toggle-btn {
-      padding: 6px 14px;
+      padding: 7px 18px;
       border-radius: var(--radius-pill);
-      border: none;
+      border: 1px solid transparent;
       background: transparent;
       color: var(--text-muted);
-      font-size: 0.8rem;
-      font-weight: 600;
+      font-size: 0.82rem;
+      font-weight: 700;
       cursor: pointer;
-      transition: all 0.2s;
+      transition: all 0.25s ease;
     }
-    .chart-toggle-btn.active {
-      background: rgba(16, 185, 129, 0.2);
-      color: #fff;
-      border: 1px solid rgba(16, 185, 129, 0.4);
+    .chart-toggle-btn.active[data-metric="calories"] {
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.25), rgba(244, 63, 94, 0.1));
+      color: #fb7185;
+      border-color: rgba(244, 63, 94, 0.45);
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.3);
+    }
+    .chart-toggle-btn.active[data-metric="steps"] {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(245, 158, 11, 0.1));
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.45);
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.3);
+    }
+    .chart-toggle-btn.active[data-metric="water"] {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(6, 182, 212, 0.1));
+      color: #38bdf8;
+      border-color: rgba(6, 182, 212, 0.45);
+      box-shadow: 0 0 14px rgba(6, 182, 212, 0.3);
+    }
+    .chart-toggle-btn:hover:not(.active) {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.05);
     }
     .chart-svg-wrap {
       width: 100%;
-      height: 240px;
+      height: 290px;
       position: relative;
     }
-    .bar-rect {
-      transition: height 0.6s cubic-bezier(0.16, 1, 0.3, 1), y 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+
+    /* Bar Animations & Hover Effects */
+    .bar-col-group {
       cursor: pointer;
     }
-    .bar-rect:hover {
-      filter: brightness(1.25);
+    .bar-rect-fg {
+      transform-origin: bottom;
+      animation: barRiseAnim 0.75s cubic-bezier(0.34, 1.3, 0.64, 1) both;
+      transition: y 0.5s cubic-bezier(0.16, 1, 0.3, 1), height 0.5s cubic-bezier(0.16, 1, 0.3, 1), filter 0.25s ease;
+    }
+    .bar-col-group:hover .bar-rect-fg {
+      filter: brightness(1.22) drop-shadow(0 0 14px var(--metric-glow-color, #f43f5e));
+    }
+    .bar-val-badge {
+      transition: all 0.25s ease;
+    }
+    .bar-col-group:hover .bar-val-badge {
+      fill: rgba(255, 255, 255, 0.18) !important;
+      stroke: var(--metric-glow-color, #f43f5e) !important;
+    }
+    .bar-val-text {
+      transition: fill 0.2s ease, font-weight 0.2s ease;
+    }
+    .bar-col-group:hover .bar-val-text {
+      fill: #ffffff !important;
+      font-weight: 700 !important;
+    }
+    .bar-day-text {
+      transition: fill 0.2s ease;
+    }
+    .bar-col-group:hover .bar-day-text {
+      fill: #ffffff !important;
+    }
+
+    @keyframes barRiseAnim {
+      from {
+        transform: scaleY(0);
+        opacity: 0.3;
+      }
+      to {
+        transform: scaleY(1);
+        opacity: 1;
+      }
+    }
+
+    /* Modern Glassmorphic Tooltip */
+    .chart-glass-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 9px 15px;
+      font-size: 0.8rem;
+      color: #ffffff;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.7), 0 0 20px rgba(168, 85, 247, 0.2);
+      opacity: 0;
+      transform: translate(-50%, -100%) translateY(-6px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+      white-space: nowrap;
+    }
+    .chart-glass-tooltip.show {
+      opacity: 1;
+      transform: translate(-50%, -100%) translateY(-14px);
+    }
+    .tooltip-day {
+      font-size: 0.72rem;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 3px;
+      font-weight: 700;
+    }
+    .tooltip-value {
+      font-size: 1rem;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: #ffffff;
+    }
+    .tooltip-target {
+      font-size: 0.72rem;
+      color: #34d399;
+      margin-top: 3px;
+      font-weight: 600;
     }
 
     /* Heatmap Grid */
@@ -94,38 +210,214 @@
   </style>
 </head>
 <body>
-  <!-- Global Navigation Bar -->
-  <nav class="navbar">
-    <div class="container nav-container">
-      <a href="index.html" class="brand">
-        <div class="brand-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-          </svg>
-        </div>
-        <div class="brand-title">Pulse <span class="brand-tag">Hub</span></div>
-      </a>
+  <!-- Full App Shell: Left Dock Sidebar + Main Viewport -->
+  <div class="pulse-dashboard-shell">
+    
+    <!-- 1. LEFT GLASSMORPHISM DOCK SIDEBAR -->
+    <aside class="pulse-sidebar-dock">
+      <div>
+        <!-- Brand Logo -->
+        <a href="index.html" class="sidebar-brand-box">
+          <div class="sidebar-heart-icon">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="url(#brandHeartGrad)"/>
+              <path d="M3 12h4l2-5 3 10 2-6 2 3h4" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <defs>
+                <linearGradient id="brandHeartGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#06b6d4"/>
+                  <stop offset="100%" stop-color="#3b82f6"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div>
+            <div class="sidebar-brand-title">Pulse</div>
+            <div class="sidebar-brand-subtitle">Fitness & Wellness</div>
+          </div>
+        </a>
 
-      <!-- Page Links -->
-      <ul class="nav-links">
-        <li><a href="index.html" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Overview</span></a></li>
-        <li><a href="workouts.html" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M6 8H5a4 4 0 0 0 0 8h1"></path><line x1="2" y1="12" x2="22" y2="12"></line></svg><span>Workouts</span></a></li>
-        <li><a href="nutrition.html" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 12h20"></path><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6"></path></svg><span>Nutrition</span></a></li>
-        <li><a href="analytics.html" class="nav-link active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg><span>Analytics</span></a></li>
-        <li><a href="settings.html" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg><span>Settings</span></a></li>
-      </ul>
+        <!-- Sidebar Navigation Menu -->
+        <nav class="sidebar-menu">
+          <a href="index.html" class="sidebar-item">
+            <span class="sidebar-item-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+            </span>
+            <span class="sidebar-item-label">Overview</span>
+          </a>
+          <a href="workouts.html" class="sidebar-item">
+            <span class="sidebar-item-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M6 8H5a4 4 0 0 0 0 8h1"></path><line x1="2" y1="12" x2="22" y2="12"></line></svg>
+            </span>
+            <span class="sidebar-item-label">Workouts</span>
+          </a>
+          <a href="nutrition.html" class="sidebar-item">
+            <span class="sidebar-item-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8"></circle><path d="M12 4c0 3-2 4-2 4"></path><path d="M12 8v2"></path></svg>
+            </span>
+            <span class="sidebar-item-label">Nutrition</span>
+          </a>
+          <a href="analytics.html" class="sidebar-item active">
+            <span class="sidebar-item-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+            </span>
+            <span class="sidebar-item-label">Analytics</span>
+          </a>
+          <a href="settings.html" class="sidebar-item">
+            <span class="sidebar-item-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            </span>
+            <span class="sidebar-item-label">Settings</span>
+          </a>
+        </nav>
+      </div>
 
-      <!-- Streak -->
-      <div class="nav-actions">
-        <div class="streak-pill">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .587l3.668 7.431 8.2 1.192-5.934 5.784 1.399 8.163-7.333-3.856-7.333 3.856 1.399-8.163-5.934-5.784 8.2-1.192zm0 5.702l-2.228 4.516-4.981.724 3.604 3.513-.85 4.958 4.455-2.342 4.455 2.342-.85-4.958 3.604-3.513-4.981-.724z"/></svg>
-          <span id="streakCount">6</span> Days
+      <!-- Sidebar Motivation Box (Animated Runner Character over Neon Cyber Waves) -->
+      <div class="sidebar-motivation-box">
+        <svg viewBox="0 0 160 85" class="sidebar-animated-runner-svg" fill="none">
+          <defs>
+            <linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.9"/>
+              <stop offset="60%" stop-color="#a855f7" stop-opacity="0.95"/>
+              <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.3"/>
+            </linearGradient>
+            <linearGradient id="runnerJerseyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#06b6d4"/>
+              <stop offset="100%" stop-color="#2563eb"/>
+            </linearGradient>
+            <linearGradient id="runnerSkin" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#fed7aa"/>
+              <stop offset="100%" stop-color="#fb923c"/>
+            </linearGradient>
+            <filter id="cyanGlowWave">
+              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#06b6d4" flood-opacity="0.85"/>
+            </filter>
+            <filter id="shoeNeonGlow">
+              <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#10b981" flood-opacity="0.9"/>
+            </filter>
+          </defs>
+
+          <!-- Glowing neon wave curves -->
+          <path d="M 0 65 Q 45 35, 90 55 T 160 40" stroke="url(#waveGrad)" stroke-width="3" filter="url(#cyanGlowWave)"/>
+          <path d="M 0 75 Q 55 45, 100 65 T 160 52" stroke="rgba(168, 85, 247, 0.4)" stroke-width="1.5"/>
+
+          <!-- Speed lines trail -->
+          <line x1="45" y1="28" x2="68" y2="28" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3,3" opacity="0.6"/>
+          <line x1="38" y1="36" x2="62" y2="36" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="4,4" opacity="0.5"/>
+
+          <!-- Animated Running Character -->
+          <g class="runner-body-group">
+            <path class="runner-arm-back" d="M 78 28 L 68 36 L 62 32" stroke="url(#runnerSkin)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <g class="runner-leg-back">
+              <path d="M 80 43 L 66 52 L 56 60" stroke="#4f46e5" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <ellipse cx="54" cy="62" rx="4.5" ry="2.5" fill="#10b981" filter="url(#shoeNeonGlow)"/>
+              <ellipse cx="54" cy="62" rx="3.5" ry="1.8" fill="#ffffff"/>
+            </g>
+            <path d="M 74 25 C 77 24, 85 24, 88 28 L 86 43 L 74 43 Z" fill="url(#runnerJerseyGrad)" stroke="#38bdf8" stroke-width="0.8"/>
+            <line x1="77" y1="32" x2="84" y2="32" stroke="#10b981" stroke-width="1.2" stroke-linecap="round"/>
+            <path d="M 73 42 L 87 42 L 85 49 L 75 49 Z" fill="#1e1b4b" stroke="#c084fc" stroke-width="1"/>
+            <circle cx="82" cy="16" r="6" fill="url(#runnerSkin)"/>
+            <path d="M 76 15 C 76 11, 84 10, 87 13 C 89 15, 87 17, 85 17 Z" fill="#312e81"/>
+            <rect x="76.5" y="14" width="11" height="2" rx="1" fill="#06b6d4" filter="drop-shadow(0 0 2px #06b6d4)"/>
+            <g class="runner-leg-front">
+              <path d="M 80 43 L 94 54 L 88 67" stroke="#6366f1" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <ellipse cx="88" cy="68" rx="5" ry="2.8" fill="#10b981" filter="url(#shoeNeonGlow)"/>
+              <ellipse cx="88" cy="68" rx="4" ry="2" fill="#ffffff"/>
+            </g>
+            <path class="runner-arm-front" d="M 84 27 L 95 34 L 102 30" stroke="url(#runnerSkin)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="98" cy="32" r="2" fill="#06b6d4"/>
+          </g>
+        </svg>
+        <div class="sidebar-motivation-text">
+          <span>Stay Healthy</span>
+          <span style="color: #c084fc;">Stay Strong 💪</span>
         </div>
       </div>
-    </div>
-  </nav>
+    </aside>
 
-  <main class="container">
+    <!-- 2. MAIN CONTENT VIEWPORT -->
+    <main class="pulse-main-viewport">
+      
+      <!-- Mobile Top Brand Bar (Visible on mobile screens <= 768px) -->
+      <div class="mobile-top-brand-bar">
+        <a href="index.html" class="sidebar-brand-box" style="margin-bottom: 0;">
+          <div class="sidebar-heart-icon" style="width: 36px; height: 36px; padding: 7px;">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="url(#brandHeartGradMob)"/>
+              <path d="M3 12h4l2-5 3 10 2-6 2 3h4" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <defs>
+                <linearGradient id="brandHeartGradMob" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#06b6d4"/>
+                  <stop offset="100%" stop-color="#3b82f6"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div>
+            <div class="sidebar-brand-title" style="font-size: 1.15rem;">Pulse</div>
+            <div class="sidebar-brand-subtitle" style="font-size: 0.65rem;">Fitness & Wellness</div>
+          </div>
+        </a>
+        <div class="mobile-brand-bar-actions">
+          <div class="top-streak-pill" title="Daily Workout Streak">
+            <span>🔥</span>
+            <span class="streak-count" id="mobileStreakCount">6</span>
+            <span class="streak-word-short">d</span>
+            <span class="streak-word-full"> Days Streak</span>
+          </div>
+          <div class="top-user-avatar" title="Munna Profile">M</div>
+        </div>
+      </div>
+
+      <!-- Top Header Bar -->
+      <header class="pulse-top-bar">
+        <div class="top-search-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" class="top-search-input" placeholder="Search analytics, trends, weekly...">
+        </div>
+
+        <div class="top-actions-strip">
+          <div class="top-streak-pill" title="Daily Activity Streak">
+            <span>🔥</span>
+            <span class="streak-count" id="streakCount">6</span> Days Streak
+          </div>
+
+          <!-- Interactive Notification Bell & Center Dropdown -->
+          <div class="notif-wrapper">
+            <button type="button" class="notif-bell-btn" title="Notifications" aria-expanded="false" aria-label="Notifications">
+              <svg class="bell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              <span class="notif-badge-dot pulse"></span>
+            </button>
+
+            <div class="notif-dropdown-card" role="menu" aria-hidden="true">
+              <div class="notif-dropdown-header">
+                <div class="notif-header-title">
+                  <span>Notifications</span>
+                  <span class="notif-count-pill">3 New</span>
+                </div>
+                <button type="button" class="notif-mark-read-btn">Mark all read</button>
+              </div>
+              <div class="notif-list-container"></div>
+              <div class="notif-dropdown-footer">
+                <button type="button" class="notif-reminder-toggle-btn">
+                  <span>🔔 Enable Browser Reminders</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="pulse-header-install-btn" onclick="window.pulseInstallPWA()" title="Install Pulse as an App">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Install App</span>
+          </button>
+          <div class="user-avatar-pill" title="Munna">M</div>
+        </div>
+      </header>
     <div class="page-header">
       <div class="page-title">
         <h1>Performance Analytics & Trends</h1>
@@ -153,7 +445,7 @@
       <div class="metric-card" style="grid-column: span 3;">
         <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted);">CONSISTENCY SCORE</span>
         <div style="font-size: 1.8rem; font-weight: 800; font-family: var(--font-mono); margin: 6px 0; color: #06b6d4;">92%</div>
-        <div style="font-size: 0.75rem; color: #06b6d4;">Current 6-day streak 🔥</div>
+        <div id="analyticsStreakSubtext" style="font-size: 0.75rem; color: #06b6d4;">Current 6-day streak 🔥</div>
       </div>
     </div>
 
@@ -172,9 +464,10 @@
       </div>
 
       <div class="chart-svg-wrap">
-        <svg id="weeklyChartSvg" width="100%" height="100%" viewBox="0 0 700 220" preserveAspectRatio="none">
+        <svg id="weeklyChartSvg" width="100%" height="100%" viewBox="0 0 740 280">
           <!-- Dynamically generated via analytics.js -->
         </svg>
+        <div id="chartTooltip" class="chart-glass-tooltip"></div>
       </div>
     </div>
 
@@ -194,8 +487,43 @@
       </div>
     </div>
   </main>
+</div>
 
+  <!-- Mobile Bottom Navigation Dock -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <a href="index.html" class="mobile-nav-item">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+      <span>Overview</span>
+    </a>
+    <a href="workouts.html" class="mobile-nav-item">
+      <svg viewBox="0 0 24 24"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M6 8H5a4 4 0 0 0 0 8h1"></path><line x1="2" y1="12" x2="22" y2="12"></line></svg>
+      <span>Workouts</span>
+    </a>
+    <a href="nutrition.html" class="mobile-nav-item">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"></circle><path d="M12 4c0 3-2 4-2 4"></path><path d="M12 8v2"></path></svg>
+      <span>Nutrition</span>
+    </a>
+    <a href="analytics.html" class="mobile-nav-item active">
+      <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+      <span>Analytics</span>
+    </a>
+    <a href="settings.html" class="mobile-nav-item">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      <span>Settings</span>
+    </a>
+  </nav>
+
+  <!-- Firebase Web SDK (Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/api.js"></script>
   <script src="js/store.js"></script>
   <script src="js/analytics.js"></script>
+  <script src="js/notifications.js"></script>
+  <script src="js/liquid-scrollbar.js"></script>
+  <script src="js/pwa.js"></script>
 </body>
 </html>

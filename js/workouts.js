@@ -2,36 +2,182 @@
  * Pulse Fitness Hub - Workouts & Interval Timer Engine
  */
 
-// Predefined Workout Routines Library
+// Predefined Workout Routines Library with Local Real Workout Photography
 const ROUTINES = [
-  { id: 1, name: 'Full-Body Core Shred', category: 'HIIT', duration: 25, calories: 280, difficulty: 'Intermediate', icon: '⚡', desc: 'High-intensity bodyweight intervals targeting abs, glutes, and heart rate.' },
-  { id: 2, name: 'Upper Body Dumbbell Power', category: 'Strength', duration: 45, calories: 360, difficulty: 'Advanced', icon: '🏋️', desc: 'Chest press, shoulder raises, dumbbell rows, and bicep burnout.' },
-  { id: 3, name: '5K Tempo Pace Run', category: 'Cardio', duration: 30, calories: 340, difficulty: 'Intermediate', icon: '🏃', desc: 'Sustained aerobic run with negative split intervals.' },
-  { id: 4, name: 'Morning Spine & Hip Mobility', category: 'Mobility', duration: 20, calories: 110, difficulty: 'Beginner', icon: '🧘', desc: 'Gentle flow restoring hip flexor flexibility and lower back decompression.' },
-  { id: 5, name: 'Leg Day Hypertrophy', category: 'Strength', duration: 50, calories: 420, difficulty: 'Advanced', icon: '🔥', desc: 'Squats, Romanian deadlifts, walking lunges, and calf raises.' },
-  { id: 6, name: 'Tabata Sprint Circuit', category: 'HIIT', duration: 16, calories: 230, difficulty: 'Expert', icon: '⚡', desc: 'Ultra-fast 20s all-out burst followed by 10s recovery across 8 grueling sets.' }
+  { 
+    id: 1, 
+    name: 'Full-Body Core Shred', 
+    category: 'HIIT', 
+    duration: 25, 
+    calories: 280, 
+    difficulty: 'Intermediate', 
+    icon: '⚡', 
+    image: 'images/workouts/core.jpg',
+    desc: 'High-intensity bodyweight intervals targeting abs, glutes, and cardiovascular endurance.' 
+  },
+  { 
+    id: 2, 
+    name: 'Upper Body Dumbbell Power', 
+    category: 'Strength', 
+    duration: 45, 
+    calories: 360, 
+    difficulty: 'Advanced', 
+    icon: '🏋️', 
+    image: 'images/workouts/upper.jpg',
+    desc: 'Chest press, shoulder raises, dumbbell rows, and bicep burnout for hypertrophy.' 
+  },
+  { 
+    id: 3, 
+    name: '5K Tempo Pace Run', 
+    category: 'Cardio', 
+    duration: 30, 
+    calories: 340, 
+    difficulty: 'Intermediate', 
+    icon: '🏃', 
+    image: 'images/workouts/run.jpg',
+    desc: 'Sustained aerobic intervals with negative split builds and high calorie burn.' 
+  },
+  { 
+    id: 4, 
+    name: 'Morning Spine & Hip Mobility', 
+    category: 'Mobility', 
+    duration: 20, 
+    calories: 110, 
+    difficulty: 'Beginner', 
+    icon: '🧘', 
+    image: 'images/workouts/mobility.jpg',
+    desc: 'Gentle flow restoring hip flexor flexibility, spinal decompression, and joint longevity.' 
+  },
+  { 
+    id: 5, 
+    name: 'Leg Day Hypertrophy', 
+    category: 'Strength', 
+    duration: 50, 
+    calories: 420, 
+    difficulty: 'Advanced', 
+    icon: '🔥', 
+    image: 'images/workouts/legs.jpg',
+    desc: 'Deep squats, Romanian deadlifts, Bulgarian split squats, and calf burnout.' 
+  },
+  { 
+    id: 6, 
+    name: 'Tabata Sprint Circuit', 
+    category: 'HIIT', 
+    duration: 16, 
+    calories: 230, 
+    difficulty: 'Expert', 
+    icon: '⚡', 
+    image: 'images/workouts/tabata.jpg',
+    desc: 'Ultra-fast 20s all-out maximal burst followed by 10s recovery across 8 grueling rounds.' 
+  }
 ];
 
-// Audio Beeper using Web Audio API (Pure browser synthesizer)
+// Web Audio API Synthesizer Engine for Workout Audio Cues
 let audioCtx = null;
-function playBeep(freq = 660, duration = 0.15) {
+let isAudioMuted = false;
+
+function initAudioContext() {
   try {
     if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        audioCtx = new AudioContextClass();
+      }
     }
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + duration);
-  } catch (e) {
-    // Audio context may require user interaction
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  } catch (err) {
+    console.warn('[Pulse Audio] Audio initialization notice:', err);
   }
+}
+
+function playGymCue(cueType) {
+  if (isAudioMuted) return;
+  try {
+    initAudioContext();
+    if (!audioCtx) return;
+
+    const t = audioCtx.currentTime;
+
+    if (cueType === 'tick') {
+      // 3, 2, 1 Countdown Beep: high, punchy 880Hz electronic pip
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, t);
+      gain.gain.setValueAtTime(0.28, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.09);
+    } else if (cueType === 'work') {
+      // Energetic Rising Double-Chime on WORK start (660Hz -> 990Hz)
+      [660, 990].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        const start = t + idx * 0.11;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.32, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.24);
+      });
+    } else if (cueType === 'rest') {
+      // Soothing Descending Tone on REST start (780Hz -> 480Hz)
+      [780, 480].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        const start = t + idx * 0.12;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.24, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.26);
+      });
+    } else if (cueType === 'victory') {
+      // Triumphant 4-tone celebration arpeggio (C5 -> E5 -> G5 -> C6)
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        const start = t + idx * 0.13;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.35, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.48);
+      });
+    } else if (cueType === 'click') {
+      // Gentle subtle click on button tap
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(420, t);
+      gain.gain.setValueAtTime(0.12, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.05);
+    }
+  } catch (e) {
+    console.warn('[Pulse Audio] Audio cue note failed:', e);
+  }
+}
+
+// Backward compatibility alias
+function playBeep(freq = 660, duration = 0.15) {
+  playGymCue('tick');
 }
 
 // Timer State
@@ -60,11 +206,37 @@ document.addEventListener('DOMContentLoaded', () => {
 function setupTimer() {
   const toggleBtn = document.getElementById('timerToggleBtn');
   const resetBtn = document.getElementById('timerResetBtn');
+  const soundToggleBtn = document.getElementById('timerSoundToggleBtn');
   const presetPills = document.querySelectorAll('.preset-pill');
 
   updateTimerDisplay();
 
+  // Sound Mute Toggle
+  if (soundToggleBtn) {
+    soundToggleBtn.addEventListener('click', () => {
+      initAudioContext();
+      isAudioMuted = !isAudioMuted;
+      const icon = document.getElementById('timerSoundIcon');
+      const label = document.getElementById('timerSoundLabel');
+      if (isAudioMuted) {
+        soundToggleBtn.classList.add('muted');
+        soundToggleBtn.title = 'Sound is Muted (Click to Unmute)';
+        if (icon) icon.textContent = '🔇';
+        if (label) label.textContent = 'Muted';
+        if (window.showToast) window.showToast('Workout audio cues muted 🔇');
+      } else {
+        soundToggleBtn.classList.remove('muted');
+        soundToggleBtn.title = 'Sound is On (Click to Mute)';
+        if (icon) icon.textContent = '🔊';
+        if (label) label.textContent = 'Sound On';
+        playGymCue('click');
+        if (window.showToast) window.showToast('Workout audio cues enabled 🔊');
+      }
+    });
+  }
+
   toggleBtn.addEventListener('click', () => {
+    initAudioContext();
     if (isRunning) {
       pauseTimer();
     } else {
@@ -72,10 +244,16 @@ function setupTimer() {
     }
   });
 
-  resetBtn.addEventListener('click', resetTimer);
+  resetBtn.addEventListener('click', () => {
+    initAudioContext();
+    playGymCue('click');
+    resetTimer();
+  });
 
   presetPills.forEach(pill => {
     pill.addEventListener('click', () => {
+      initAudioContext();
+      playGymCue('click');
       presetPills.forEach(p => p.classList.remove('active'));
       pill.classList.add('active');
 
@@ -92,18 +270,25 @@ function setupTimer() {
 }
 
 function startTimer() {
+  initAudioContext();
   isRunning = true;
   document.getElementById('timerToggleText').textContent = 'Pause';
-  playBeep(880, 0.2); // Start chime
+  playGymCue('work'); // Rising start chime
 
   timerInterval = setInterval(() => {
     secondsLeft--;
 
+    // Countdown 3, 2, 1 warning beeps and visual pulse
+    const timerDisplayEl = document.getElementById('timerDisplay');
     if (secondsLeft <= 3 && secondsLeft > 0) {
-      playBeep(440, 0.1); // Countdown warning tick
+      playGymCue('tick');
+      if (timerDisplayEl) timerDisplayEl.classList.add('pulse-urgent');
+    } else if (timerDisplayEl) {
+      timerDisplayEl.classList.remove('pulse-urgent');
     }
 
     if (secondsLeft < 0) {
+      if (timerDisplayEl) timerDisplayEl.classList.remove('pulse-urgent');
       // Transition Phase
       if (currentPhase === 'WORK') {
         if (currentSet >= timerConfig.totalSets) {
@@ -112,12 +297,12 @@ function startTimer() {
         }
         currentPhase = 'REST';
         secondsLeft = timerConfig.restTime;
-        playBeep(520, 0.3); // Rest transition sound
+        playGymCue('rest'); // Descending rest chime
       } else {
         currentSet++;
         currentPhase = 'WORK';
         secondsLeft = timerConfig.workTime;
-        playBeep(880, 0.3); // Back to work sound
+        playGymCue('work'); // Back to work energetic tone
       }
     }
     updateTimerDisplay();
@@ -128,6 +313,8 @@ function pauseTimer() {
   isRunning = false;
   clearInterval(timerInterval);
   document.getElementById('timerToggleText').textContent = 'Resume';
+  const timerDisplayEl = document.getElementById('timerDisplay');
+  if (timerDisplayEl) timerDisplayEl.classList.remove('pulse-urgent');
 }
 
 function resetTimer() {
@@ -136,12 +323,14 @@ function resetTimer() {
   currentPhase = 'WORK';
   secondsLeft = timerConfig.workTime;
   document.getElementById('timerToggleText').textContent = 'Start Workout';
+  const timerDisplayEl = document.getElementById('timerDisplay');
+  if (timerDisplayEl) timerDisplayEl.classList.remove('pulse-urgent');
   updateTimerDisplay();
 }
 
 function finishTimerSession() {
   pauseTimer();
-  playBeep(987, 0.6); // Finish triumphant chime
+  playGymCue('victory'); // Triumphant victory arpeggio
   const totalMins = Math.max(1, Math.round(((timerConfig.workTime + timerConfig.restTime) * timerConfig.totalSets) / 60));
   const estCalories = totalMins * 11; // ~11 kcal/min for HIIT
 
@@ -154,7 +343,7 @@ function finishTimerSession() {
   });
 
   renderWorkoutLog();
-  showToast(`Workout finished! +${estCalories} kcal burned 🔥`);
+  if (window.showToast) window.showToast(`🏆 HIIT Session Completed! +${estCalories} kcal burned 🔥`);
   resetTimer();
 }
 
@@ -196,23 +385,26 @@ function renderRoutines(category) {
     : ROUTINES.filter(r => r.category === category);
 
   grid.innerHTML = filtered.map(r => `
-    <div class="routine-card">
-      <div>
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <span style="font-size: 1.6rem;">${r.icon}</span>
-          <span class="routine-badge">${r.difficulty}</span>
+    <div class="routine-card" onclick="this.classList.toggle('touch-active')">
+      <div class="routine-card-bg" style="background-image: url('${r.image}');"></div>
+      <div class="routine-card-overlay">
+        <div class="routine-card-header">
+          <span class="routine-category-badge">${r.category}</span>
+          <span class="routine-difficulty-badge">${r.difficulty}</span>
         </div>
-        <h3 style="font-size: 1.05rem; font-weight: 700; margin-bottom: 6px;">${r.name}</h3>
-        <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 16px; line-height: 1.4;">${r.desc}</p>
-      </div>
-      <div>
-        <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-subtle); margin-bottom: 14px;">
-          <span>⏱️ ${r.duration} mins</span>
-          <span style="color: var(--accent-orange); font-weight: 700;">🔥 ~${r.calories} kcal</span>
+        <div class="routine-card-bottom">
+          <h3 class="routine-card-title">${r.name}</h3>
+          <div class="routine-hover-details">
+            <p class="routine-card-desc">${r.desc}</p>
+            <div class="routine-card-meta-row">
+              <span>⏱️ <strong>${r.duration} mins</strong></span>
+              <span style="color: #f59e0b;">🔥 <strong>~${r.calories} kcal</strong></span>
+            </div>
+            <button class="routine-card-btn" onclick="event.stopPropagation(); logRoutine(${r.id});">
+              <span>Log Completed ⚡</span>
+            </button>
+          </div>
         </div>
-        <button class="btn btn-secondary btn-sm" style="width: 100%; justify-content: center;" onclick="logRoutine(${r.id})">
-          Log Completed
-        </button>
       </div>
     </div>
   `).join('');

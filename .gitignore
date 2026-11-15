@@ -19,3 +19,9 @@ yarn-error.log*
 node_modules/
 dist/
 build/
+
+# Firebase credentials & environment secrets
+*serviceAccountKey*.json
+.env
+*.env
+backend/local_dev_db.json

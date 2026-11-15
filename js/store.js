@@ -10,6 +10,7 @@ const DEFAULT_DATA = {
   profile: {
     name: 'Munna',
     streak: 6,
+    lastExerciseDate: null,
     accent: 'emerald' // emerald, cyan, purple, rose
   },
   goals: {
@@ -33,6 +34,36 @@ const DEFAULT_DATA = {
     { id: 1, name: 'Morning Outdoor Run', category: 'Cardio', duration: 30, calories: 320, time: '07:00 AM', icon: '🏃' },
     { id: 2, name: 'Full-Body Dumbbell HIIT', category: 'Strength', duration: 40, calories: 410, time: '11:30 AM', icon: '⚡' }
   ],
+  timeline: [
+    { id: 1, time: '07:00 AM', type: 'workout', title: 'Morning Outdoor Run', description: '30 mins • Cardio', stat: '+320 kcal', icon: '🏃' },
+    { id: 2, time: '08:15 AM', type: 'meal', title: 'Breakfast Logged', description: 'Greek Yogurt with Blueberries', stat: '+340 kcal', icon: '🥣' },
+    { id: 3, time: '09:30 AM', type: 'water', title: 'Hydration Intake', description: 'Morning hydration boost', stat: '+500 ml', icon: '💧' },
+    { id: 4, time: '11:30 AM', type: 'workout', title: 'Full-Body Dumbbell HIIT', description: '40 mins • Strength', stat: '+410 kcal', icon: '⚡' },
+    { id: 5, time: '01:00 PM', type: 'meal', title: 'Lunch Logged', description: 'Grilled Chicken & Quinoa Bowl', stat: '+620 kcal', icon: '🥗' },
+    { id: 6, time: '02:45 PM', type: 'water', title: 'Hydration Intake', description: 'Afternoon hydration', stat: '+500 ml', icon: '💧' },
+    { id: 7, time: '04:30 PM', type: 'steps', title: 'Step Milestone', description: 'Logged afternoon walk', stat: '+2,500 steps', icon: '👟' },
+    { id: 8, time: '05:15 PM', type: 'water', title: 'Hydration Intake', description: 'Post-walk refresh', stat: '+250 ml', icon: '💧' }
+  ],
+  customWorkouts: [
+    {
+      id: 901,
+      name: 'Quick Morning Core Burn',
+      category: 'HIIT',
+      difficulty: 'Intermediate',
+      equipment: 'No equipment',
+      duration: 15,
+      calories: 160,
+      icon: '⚡',
+      desc: 'Fast bodyweight core blast to energize your morning.',
+      exercises: [
+        { name: 'Jumping Jacks', duration: 30, rest: 15, equipment: 'None', instructions: 'High intensity arm and foot extensions.' },
+        { name: 'Plank Hold', duration: 40, rest: 20, equipment: 'None', instructions: 'Tighten abs, align back and glutes.' },
+        { name: 'Mountain Climbers', duration: 30, rest: 15, equipment: 'None', instructions: 'Alternate knees toward chest rapidly.' },
+        { name: 'Bicycle Crunches', duration: 30, rest: 15, equipment: 'None', instructions: 'Rotate opposite elbow to knee.' }
+      ]
+    }
+  ],
+  dailyHistory: {},
   weeklyHistory: [
     { day: 'Mon', calories: 2150, steps: 10200, water: 2500, activeMins: 50 },
     { day: 'Tue', calories: 1980, steps: 8900, water: 2200, activeMins: 40 },
@@ -47,7 +78,48 @@ const DEFAULT_DATA = {
 class PulseStore {
   constructor() {
     this.data = this.load();
+    this.initStreakState();
     this.applyAccent();
+    this.syncFromBackend();
+    this.setupStreakListeners();
+  }
+
+  async syncFromBackend() {
+    if (!window.PulseAPI) return;
+    try {
+      const [today, profileData, workouts, meals] = await Promise.all([
+        window.PulseAPI.getTodayActivity(),
+        window.PulseAPI.getProfile(),
+        window.PulseAPI.getWorkouts(),
+        window.PulseAPI.getMeals()
+      ]);
+
+      let changed = false;
+      if (today) {
+        this.data.today = { ...this.data.today, ...today };
+        changed = true;
+      }
+      if (profileData) {
+        if (profileData.profile) this.data.profile = { ...this.data.profile, ...profileData.profile };
+        if (profileData.goals) this.data.goals = { ...this.data.goals, ...profileData.goals };
+        changed = true;
+      }
+      if (workouts && workouts.length) {
+        this.data.workouts = workouts;
+        changed = true;
+      }
+      if (meals && meals.length) {
+        this.data.meals = meals;
+        changed = true;
+      }
+
+      if (changed) {
+        this.save();
+        this.applyAccent();
+      }
+    } catch (e) {
+      // Offline fallback: keep local cache
+    }
   }
 
   load() {
@@ -57,15 +129,524 @@ class PulseStore {
         const parsed = JSON.parse(stored);
         if (parsed && parsed.profile && (parsed.profile.name === 'Alex Rivera' || !parsed.profile.name)) {
           parsed.profile.name = 'Munna';
-          this.save(parsed);
         }
+        // Ensure new Phase 2 collections exist
+        if (!parsed.timeline || !Array.isArray(parsed.timeline)) {
+          parsed.timeline = JSON.parse(JSON.stringify(DEFAULT_DATA.timeline));
+        }
+        if (!parsed.dailyHistory || typeof parsed.dailyHistory !== 'object') {
+          parsed.dailyHistory = {};
+        }
+        if (!parsed.customWorkouts || !Array.isArray(parsed.customWorkouts)) {
+          parsed.customWorkouts = JSON.parse(JSON.stringify(DEFAULT_DATA.customWorkouts));
+        }
+        this.seedHistoryIfEmpty(parsed);
+        this.save(parsed);
         return parsed;
       }
     } catch (e) {
       console.warn('Could not read from localStorage, using default data', e);
     }
-    this.save(DEFAULT_DATA);
-    return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    const fresh = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    this.seedHistoryIfEmpty(fresh);
+    this.save(fresh);
+    return fresh;
+  }
+
+  // Generate realistic historical days for past 14 days if history is empty
+  seedHistoryIfEmpty(data) {
+    if (!data.dailyHistory) data.dailyHistory = {};
+    const today = new Date();
+    
+    // Check if we already have historical days
+    if (Object.keys(data.dailyHistory).length >= 7) return;
+
+    // Past 14 days template
+    for (let i = 1; i <= 14; i++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const dateKey = d.toISOString().split('T')[0];
+      
+      if (!data.dailyHistory[dateKey]) {
+        // Varying realistic baseline data based on day of week
+        const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+        const cal = isWeekend ? 2450 - (i * 15) : 2100 - (i * 20);
+        const steps = isWeekend ? 11800 - (i * 70) : 9400 - (i * 80);
+        const water = isWeekend ? 2800 : 2300;
+        const mins = isWeekend ? 60 : 45;
+
+        data.dailyHistory[dateKey] = {
+          date: dateKey,
+          calories: Math.max(1200, cal),
+          steps: Math.max(5000, steps),
+          water: Math.max(1500, water),
+          activeMins: Math.max(25, mins),
+          workouts: [
+            { id: 100 + i, name: isWeekend ? 'Long Weekend Run' : 'Strength Circuit', category: isWeekend ? 'Cardio' : 'Strength', duration: mins, calories: Math.round(cal * 0.2), time: '08:00 AM', icon: isWeekend ? '🏃' : '⚡' }
+          ],
+          meals: [
+            { id: 200 + i, name: 'Healthy Protein Bowl', type: 'Lunch', calories: 650, time: '01:00 PM' }
+          ],
+          timeline: [
+            { id: 300 + i, time: '08:00 AM', type: 'workout', title: isWeekend ? 'Long Weekend Run' : 'Strength Circuit', description: `${mins} mins workout`, stat: `+${Math.round(cal * 0.2)} kcal`, icon: isWeekend ? '🏃' : '⚡' },
+            { id: 400 + i, time: '11:00 AM', type: 'water', title: 'Hydration Intake', description: 'Post-workout hydration', stat: '+500 ml', icon: '💧' },
+            { id: 500 + i, time: '04:00 PM', type: 'steps', title: 'Daily Steps', description: 'Walking activity', stat: `+${steps.toLocaleString()} steps`, icon: '👟' }
+          ]
+        };
+      }
+    }
+  }
+
+  getTodayDateString() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  getYesterdayDateString() {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  initStreakState() {
+    if (!this.data.profile) {
+      this.data.profile = { name: 'Munna', streak: 6, accent: 'emerald' };
+    }
+    if (typeof this.data.profile.streak !== 'number') {
+      this.data.profile.streak = 6;
+    }
+    // If lastExerciseDate is not recorded yet, initialize to yesterday
+    // so completing an exercise today will advance streak 6 -> 7!
+    if (!this.data.profile.lastExerciseDate) {
+      this.data.profile.lastExerciseDate = this.getYesterdayDateString();
+      this.save();
+    }
+  }
+
+  setupStreakListeners() {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => this.updateStreakUI());
+    } else {
+      setTimeout(() => this.updateStreakUI(), 50);
+    }
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY) {
+        this.data = this.load();
+        this.updateStreakUI();
+      }
+    });
+
+    window.addEventListener('pulse_streak_updated', () => {
+      this.updateStreakUI();
+    });
+  }
+
+  recordExerciseStreak() {
+    const todayStr = this.getTodayDateString();
+    let updated = false;
+
+    if (!this.data.profile) {
+      this.data.profile = { name: 'Munna', streak: 6, accent: 'emerald' };
+    }
+
+    const lastDate = this.data.profile.lastExerciseDate;
+
+    if (!lastDate) {
+      this.data.profile.streak = (this.data.profile.streak || 6) + 1;
+      this.data.profile.lastExerciseDate = todayStr;
+      updated = true;
+    } else if (lastDate !== todayStr) {
+      const last = new Date(lastDate + 'T00:00:00');
+      const curr = new Date(todayStr + 'T00:00:00');
+      const diffTime = curr - last;
+      const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+      if (diffDays <= 1) {
+        // Consecutive day (yesterday -> today): advance streak!
+        this.data.profile.streak = (this.data.profile.streak || 6) + 1;
+        updated = true;
+      } else {
+        // Gap of > 1 day: restarted
+        this.data.profile.streak = 1;
+        updated = true;
+      }
+      this.data.profile.lastExerciseDate = todayStr;
+    }
+
+    if (updated) {
+      this.save();
+      this.updateStreakUI(true);
+      window.dispatchEvent(new CustomEvent('pulse_streak_updated', {
+        detail: { streak: this.data.profile.streak, lastDate: this.data.profile.lastExerciseDate }
+      }));
+    } else {
+      this.updateStreakUI(false);
+    }
+
+    return { updated, streak: this.data.profile.streak };
+  }
+
+  updateStreakUI(isNewStreak = false) {
+    const streak = (this.data && this.data.profile && typeof this.data.profile.streak === 'number')
+      ? this.data.profile.streak
+      : 6;
+
+    // Update all streak count elements across the DOM
+    const streakEls = document.querySelectorAll('#streakCount, #mobileStreakCount, .streak-count');
+    streakEls.forEach(el => {
+      el.textContent = streak;
+    });
+
+    // Update subtext on analytics if present
+    const analyticsSub = document.getElementById('analyticsStreakSubtext');
+    if (analyticsSub) {
+      analyticsSub.textContent = `Current ${streak}-day streak 🔥`;
+    }
+
+    if (isNewStreak) {
+      const pills = document.querySelectorAll('.top-streak-pill, .streak-pill-neon');
+      pills.forEach(pill => {
+        pill.classList.remove('streak-pop-animate');
+        void pill.offsetWidth;
+        pill.classList.add('streak-pop-animate');
+        setTimeout(() => pill.classList.remove('streak-pop-animate'), 1200);
+      });
+
+      if (typeof showToast === 'function') {
+        showToast(`🔥 Streak Extended! ${streak} Days and counting! Keep it up!`);
+      }
+    }
+  }
+
+  // Get activity stats for any selected date
+  getActivityForDate(dateStr) {
+    const todayStr = this.getTodayDateString();
+    if (!dateStr || dateStr === todayStr) {
+      return {
+        date: todayStr,
+        isToday: true,
+        calories: this.data.today.calories,
+        steps: this.data.today.steps,
+        water: this.data.today.water,
+        activeMins: this.data.today.activeMins,
+        workouts: this.data.workouts || [],
+        meals: this.data.meals || [],
+        timeline: this.data.timeline || []
+      };
+    }
+
+    if (this.data.dailyHistory && this.data.dailyHistory[dateStr]) {
+      const hist = this.data.dailyHistory[dateStr];
+      return {
+        date: dateStr,
+        isToday: false,
+        calories: hist.calories || 0,
+        steps: hist.steps || 0,
+        water: hist.water || 0,
+        activeMins: hist.activeMins || 0,
+        workouts: hist.workouts || [],
+        meals: hist.meals || [],
+        timeline: hist.timeline || []
+      };
+    }
+
+    // Honest empty record for dates with no logged activity
+    return {
+      date: dateStr,
+      isToday: false,
+      isEmpty: true,
+      calories: 0,
+      steps: 0,
+      water: 0,
+      activeMins: 0,
+      workouts: [],
+      meals: [],
+      timeline: []
+    };
+  }
+
+  // Log an entry to the timeline
+  logTimeline(entry) {
+    if (!this.data.timeline) this.data.timeline = [];
+    const newEntry = {
+      id: Date.now(),
+      time: entry.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      type: entry.type || 'activity',
+      title: entry.title || 'Logged Activity',
+      description: entry.description || '',
+      stat: entry.stat || '',
+      icon: entry.icon || '⚡',
+      timestamp: Date.now()
+    };
+    this.data.timeline.unshift(newEntry);
+    this.save();
+    return newEntry;
+  }
+
+  // Weekly & Monthly comparison calculation
+  getComparison(period = '7d') {
+    const history = this.data.dailyHistory || {};
+    const dates = Object.keys(history).sort(); // chronological
+    
+    // Calculate current period total & previous period total
+    const daysInPeriod = period === '30d' ? 30 : 7;
+    
+    let currentTotal = { calories: this.data.today.calories, steps: this.data.today.steps, water: this.data.today.water, activeMins: this.data.today.activeMins, days: 1 };
+    let previousTotal = { calories: 0, steps: 0, water: 0, activeMins: 0, days: 0 };
+
+    const today = new Date();
+    
+    // Collect current period (past daysInPeriod days)
+    for (let i = 1; i < daysInPeriod; i++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const dKey = d.toISOString().split('T')[0];
+      if (history[dKey]) {
+        currentTotal.calories += history[dKey].calories || 0;
+        currentTotal.steps += history[dKey].steps || 0;
+        currentTotal.water += history[dKey].water || 0;
+        currentTotal.activeMins += history[dKey].activeMins || 0;
+        currentTotal.days++;
+      }
+    }
+
+    // Collect previous equivalent period (e.g. days 8 to 14 or 31 to 60)
+    for (let i = daysInPeriod; i < (daysInPeriod * 2); i++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const dKey = d.toISOString().split('T')[0];
+      if (history[dKey]) {
+        previousTotal.calories += history[dKey].calories || 0;
+        previousTotal.steps += history[dKey].steps || 0;
+        previousTotal.water += history[dKey].water || 0;
+        previousTotal.activeMins += history[dKey].activeMins || 0;
+        previousTotal.days++;
+      }
+    }
+
+    const hasHistory = previousTotal.days >= Math.min(3, daysInPeriod);
+
+    if (!hasHistory || previousTotal.steps === 0) {
+      return {
+        hasHistory: false,
+        periodName: period === '30d' ? 'month' : 'week',
+        message: 'Collecting more activity history for period comparison.'
+      };
+    }
+
+    // Average comparison
+    const currAvgSteps = Math.round(currentTotal.steps / currentTotal.days);
+    const prevAvgSteps = Math.round(previousTotal.steps / previousTotal.days);
+    const currAvgCal = Math.round(currentTotal.calories / currentTotal.days);
+    const prevAvgCal = Math.round(previousTotal.calories / previousTotal.days);
+    const currAvgWater = Math.round(currentTotal.water / currentTotal.days);
+    const prevAvgWater = Math.round(previousTotal.water / previousTotal.days);
+
+    const stepsDelta = Math.round(((currAvgSteps - prevAvgSteps) / prevAvgSteps) * 100);
+    const caloriesDelta = Math.round(((currAvgCal - prevAvgCal) / prevAvgCal) * 100);
+    const waterDelta = Math.round(((currAvgWater - prevAvgWater) / prevAvgWater) * 100);
+
+    return {
+      hasHistory: true,
+      periodName: period === '30d' ? 'month' : 'week',
+      stepsDelta,
+      caloriesDelta,
+      waterDelta,
+      currAvgSteps,
+      prevAvgSteps,
+      currAvgCal,
+      prevAvgCal
+    };
+  }
+
+  // Daily goal completion summary
+  getGoalSummary(dateStr) {
+    const act = this.getActivityForDate(dateStr);
+    const goals = this.data.goals;
+
+    const stepsGoal = goals.steps || 10000;
+    const waterGoal = goals.water || 2500;
+    const calGoal = goals.calories || 2200;
+    const timeGoal = goals.activeMins || 45;
+
+    const stepsPct = Math.min(100, Math.round((act.steps / stepsGoal) * 100));
+    const waterPct = Math.min(100, Math.round((act.water / waterGoal) * 100));
+    const calPct = Math.min(100, Math.round((act.calories / calGoal) * 100));
+    const timePct = Math.min(100, Math.round((act.activeMins / timeGoal) * 100));
+
+    const items = [
+      {
+        key: 'steps',
+        label: 'Daily Steps',
+        current: act.steps,
+        goal: stepsGoal,
+        unit: 'steps',
+        remaining: Math.max(0, stepsGoal - act.steps),
+        percent: stepsPct,
+        completed: act.steps >= stepsGoal,
+        color: '#06b6d4',
+        icon: '👟'
+      },
+      {
+        key: 'water',
+        label: 'Hydration',
+        current: act.water,
+        goal: waterGoal,
+        unit: 'ml',
+        remaining: Math.max(0, waterGoal - act.water),
+        percent: waterPct,
+        completed: act.water >= waterGoal,
+        color: '#10b981',
+        icon: '💧'
+      },
+      {
+        key: 'calories',
+        label: 'Active Energy',
+        current: act.calories,
+        goal: calGoal,
+        unit: 'kcal',
+        remaining: Math.max(0, calGoal - act.calories),
+        percent: calPct,
+        completed: act.calories >= calGoal,
+        color: '#ec4899',
+        icon: '⚡'
+      },
+      {
+        key: 'time',
+        label: 'Exercise Time',
+        current: act.activeMins,
+        goal: timeGoal,
+        unit: 'mins',
+        remaining: Math.max(0, timeGoal - act.activeMins),
+        percent: timePct,
+        completed: act.activeMins >= timeGoal,
+        color: '#a855f7',
+        icon: '⏱️'
+      }
+    ];
+
+    const completedCount = items.filter(i => i.completed).length;
+
+    return {
+      items,
+      completedCount,
+      totalCount: items.length,
+      overallPercent: Math.round((stepsPct + waterPct + calPct + timePct) / 4)
+    };
+  }
+
+  // Rule-based Personalized Daily Fitness Insights (Actual User Data)
+  getInsights(dateStr) {
+    const act = this.getActivityForDate(dateStr);
+    const goals = this.data.goals;
+    const insights = [];
+
+    // 1. Step Progress Insight
+    const stepPct = Math.round((act.steps / goals.steps) * 100);
+    if (stepPct >= 100) {
+      insights.push({
+        type: 'success',
+        icon: '🏆',
+        title: 'Step Goal Achieved!',
+        text: `Outstanding! You reached ${act.steps.toLocaleString()} steps (${stepPct}% of target). Your cardiovascular consistency is paying off.`,
+        tag: 'Achievement'
+      });
+    } else if (stepPct >= 70) {
+      const remaining = goals.steps - act.steps;
+      insights.push({
+        type: 'progress',
+        icon: '👟',
+        title: 'Step Goal in Reach',
+        text: `You have completed ${stepPct}% of your daily step goal. A brisk 15-minute walk (${remaining.toLocaleString()} more steps) will hit your target!`,
+        tag: 'Steps'
+      });
+    } else {
+      insights.push({
+        type: 'reminder',
+        icon: '🚶',
+        title: 'Step Pacing',
+        text: `Currently at ${act.steps.toLocaleString()} steps (${stepPct}%). Take a walking break this afternoon to stay on pace for ${goals.steps.toLocaleString()}.`,
+        tag: 'Steps'
+      });
+    }
+
+    // 2. Hydration Insight
+    const waterRem = goals.water - act.water;
+    if (waterRem <= 0) {
+      insights.push({
+        type: 'success',
+        icon: '💧',
+        title: 'Optimal Hydration Reached',
+        text: `You have hit your ${goals.water.toLocaleString()} ml hydration goal. Cellular recovery and metabolic performance are fully supported today.`,
+        tag: 'Hydration'
+      });
+    } else {
+      const glasses = Math.ceil(waterRem / 250);
+      insights.push({
+        type: 'hydration',
+        icon: '💧',
+        title: 'Hydration Target',
+        text: `You need another ${waterRem.toLocaleString()} ml (~${glasses} glasses) to reach your daily hydration goal. Drink a glass now to optimize energy levels.`,
+        tag: 'Hydration'
+      });
+    }
+
+    // 3. Active Calorie Burn & Workout Insight
+    const calPct = Math.round((act.calories / goals.calories) * 100);
+    if (calPct >= 100) {
+      insights.push({
+        type: 'fire',
+        icon: '🔥',
+        title: 'High Caloric Burn Today',
+        text: `You surpassed your ${goals.calories.toLocaleString()} kcal active energy goal (${calPct}%). Excellent metabolic intensity.`,
+        tag: 'Energy'
+      });
+    } else {
+      const calRem = goals.calories - act.calories;
+      insights.push({
+        type: 'fire',
+        icon: '⚡',
+        title: 'Active Energy Progress',
+        text: `Burned ${act.calories.toLocaleString()} kcal so far (${calPct}%). ${calRem.toLocaleString()} kcal remaining to hit your daily active burn goal.`,
+        tag: 'Energy'
+      });
+    }
+
+    // 4. Trend Comparison (Yesterday vs Selected)
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yKey = yesterday.toISOString().split('T')[0];
+    const yAct = this.data.dailyHistory ? this.data.dailyHistory[yKey] : null;
+
+    if (yAct && yAct.steps > 0) {
+      const diffPct = Math.round(((act.steps - yAct.steps) / yAct.steps) * 100);
+      if (diffPct > 0) {
+        insights.push({
+          type: 'trend',
+          icon: '📈',
+          title: 'Higher Activity Than Yesterday',
+          text: `Your step count is ${diffPct}% higher than yesterday at this time. Keep this momentum rolling through the evening.`,
+          tag: 'Trend'
+        });
+      } else if (diffPct < -15) {
+        insights.push({
+          type: 'trend',
+          icon: '📉',
+          title: 'Activity Pace Slower Than Yesterday',
+          text: `You are currently ${Math.abs(diffPct)}% below yesterday's step volume. A short workout session will balance out your daily average.`,
+          tag: 'Trend'
+        });
+      }
+    }
+
+    return insights;
   }
 
   save(data = this.data) {
@@ -84,7 +665,15 @@ class PulseStore {
   // Quick Water Logging
   addWater(amountMl) {
     this.data.today.water = Math.max(0, this.data.today.water + amountMl);
+    this.logTimeline({
+      type: 'water',
+      title: 'Water Intake Logged',
+      description: `Hydration boost of +${amountMl} ml`,
+      stat: `+${amountMl} ml`,
+      icon: '💧'
+    });
     this.save();
+    if (window.PulseAPI) window.PulseAPI.addWater(amountMl);
     return this.data.today.water;
   }
 
@@ -94,7 +683,15 @@ class PulseStore {
     // Estimate calories burned (approx 0.04 kcal per step)
     const burned = Math.round(steps * 0.04);
     this.data.today.calories += burned;
+    this.logTimeline({
+      type: 'steps',
+      title: 'Steps Logged',
+      description: `Active walking session (+${burned} kcal burned)`,
+      stat: `+${steps.toLocaleString()} steps`,
+      icon: '👟'
+    });
     this.save();
+    if (window.PulseAPI) window.PulseAPI.addSteps(steps);
   }
 
   // Add a Workout
@@ -112,8 +709,20 @@ class PulseStore {
     this.data.workouts.unshift(newEntry);
     this.data.today.calories += newEntry.calories;
     this.data.today.activeMins += newEntry.duration;
+    this.logTimeline({
+      type: 'workout',
+      title: newEntry.name,
+      description: `${newEntry.duration} mins • ${newEntry.category}`,
+      stat: `+${newEntry.calories} kcal`,
+      icon: newEntry.icon
+    });
+    
+    // Automatically update streak upon recording exercise session!
+    const streakResult = this.recordExerciseStreak();
+
     this.save();
-    return newEntry;
+    if (window.PulseAPI) window.PulseAPI.addWorkout(newEntry);
+    return { ...newEntry, streakUpdated: streakResult.updated, streak: streakResult.streak };
   }
 
   // Add a Meal
@@ -130,7 +739,15 @@ class PulseStore {
     };
 
     this.data.meals.unshift(newEntry);
+    this.logTimeline({
+      type: 'meal',
+      title: `${newEntry.type}: ${newEntry.name}`,
+      description: `${newEntry.protein}g Protein • ${newEntry.carbs}g Carbs`,
+      stat: `+${newEntry.calories} kcal`,
+      icon: '🥣'
+    });
     this.save();
+    if (window.PulseAPI) window.PulseAPI.addMeal(newEntry);
     return newEntry;
   }
 
@@ -138,12 +755,14 @@ class PulseStore {
   deleteMeal(id) {
     this.data.meals = this.data.meals.filter(m => m.id !== id);
     this.save();
+    if (window.PulseAPI) window.PulseAPI.deleteMeal(id);
   }
 
   // Update Goals
   updateGoals(goals) {
     this.data.goals = { ...this.data.goals, ...goals };
     this.save();
+    if (window.PulseAPI) window.PulseAPI.updateGoals(goals);
   }
 
   // Update Profile & Accent
@@ -151,12 +770,65 @@ class PulseStore {
     this.data.profile = { ...this.data.profile, ...profile };
     this.save();
     this.applyAccent();
+    if (window.PulseAPI) window.PulseAPI.updateProfile(profile);
   }
 
   applyAccent() {
-    if (this.data.profile && this.data.profile.accent) {
-      document.documentElement.setAttribute('data-accent', this.data.profile.accent);
+    const accent = (this.data && this.data.profile && this.data.profile.accent) ? this.data.profile.accent : 'emerald';
+    document.documentElement.setAttribute('data-accent', accent);
+    if (document.body) {
+      document.body.setAttribute('data-accent', accent);
     }
+  }
+
+  // Custom Workouts Management (Phase 3.8)
+  getCustomWorkouts() {
+    if (!this.data.customWorkouts) this.data.customWorkouts = [];
+    return this.data.customWorkouts;
+  }
+
+  saveCustomWorkout(workout) {
+    if (!this.data.customWorkouts) this.data.customWorkouts = [];
+    if (workout.id) {
+      const idx = this.data.customWorkouts.findIndex(w => w.id === workout.id);
+      if (idx !== -1) {
+        this.data.customWorkouts[idx] = workout;
+      } else {
+        this.data.customWorkouts.unshift(workout);
+      }
+    } else {
+      workout.id = Date.now();
+      this.data.customWorkouts.unshift(workout);
+    }
+    this.save();
+    return workout;
+  }
+
+  deleteCustomWorkout(id) {
+    if (!this.data.customWorkouts) return;
+    this.data.customWorkouts = this.data.customWorkouts.filter(w => w.id !== id);
+    this.save();
+  }
+
+  // Workout History Calendar Mapping (Phase 3.7)
+  getWorkoutsForCalendar() {
+    const calendarMap = {};
+    const todayStr = this.getTodayDateString();
+    
+    // Today's workouts
+    if (this.data.workouts && this.data.workouts.length) {
+      calendarMap[todayStr] = [...this.data.workouts];
+    }
+    
+    // Historical workouts from dailyHistory
+    if (this.data.dailyHistory) {
+      for (const [dateKey, dayData] of Object.entries(this.data.dailyHistory)) {
+        if (dayData.workouts && dayData.workouts.length) {
+          calendarMap[dateKey] = [...dayData.workouts];
+        }
+      }
+    }
+    return calendarMap;
   }
 
   // Reset to Factory Default
@@ -185,3 +857,54 @@ window.showToast = function(msg) {
     toast.classList.remove('show');
   }, 2600);
 };
+
+// ==========================================================================
+// Fluid Neon Aqua Water Scrollbar Motion Controller
+// (Recent Activity Timeline, Notification Center & Universal Page Scrollbars)
+// ==========================================================================
+(function setupWaterScrollMotion() {
+  let scrollTimer = null;
+  let lastScrollY = 0;
+  let waterOffset = 0;
+  let ticking = false;
+
+  function onScroll(e) {
+    const target = e.target;
+    const isDoc = (!target || target === document || target === window || target === document.documentElement || target === document.body);
+    const scrollY = isDoc ? (window.pageYOffset || document.documentElement.scrollTop || 0) : (target.scrollTop || 0);
+    const delta = scrollY - lastScrollY;
+    lastScrollY = scrollY;
+
+    if (!ticking) {
+      window.requestAnimationFrame(() => {
+        // Shift liquid wave crest & floating bubbles dynamically with inertia
+        waterOffset = (waterOffset + delta * 0.45) % 120;
+        if (waterOffset < 0) waterOffset += 120;
+        document.documentElement.style.setProperty('--scroll-water-offset', `${waterOffset}px`);
+        if (target && target.style && !isDoc) {
+          target.style.setProperty('--scroll-water-offset', `${waterOffset}px`);
+        }
+        ticking = false;
+      });
+      ticking = true;
+    }
+
+    // Activate kinetic surging water radiance & shimmer
+    document.documentElement.classList.add('is-scrolling');
+    if (target && target.classList && target.classList.add) {
+      target.classList.add('is-scrolling');
+    }
+
+    if (scrollTimer) clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => {
+      document.documentElement.classList.remove('is-scrolling');
+      if (target && target.classList && target.classList.remove) {
+        target.classList.remove('is-scrolling');
+      }
+    }, 380);
+  }
+
+  window.addEventListener('scroll', onScroll, { passive: true });
+  document.addEventListener('scroll', onScroll, { passive: true, capture: true });
+})();
+
