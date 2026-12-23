@@ -193,11 +193,23 @@ let secondsLeft = 30;
 let timerInterval = null;
 let isRunning = false;
 
+function escapeHtml(text) {
+  const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+  return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   setupTimer();
   renderRoutines('all');
   setupCategoryFilters();
+  setupCustomWorkouts();
+  renderCustomWorkouts();
   renderWorkoutLog();
+
+  window.addEventListener('pulse:data-updated', () => {
+    renderCustomWorkouts();
+    renderWorkoutLog();
+  });
 });
 
 /* ==========================================================================
@@ -328,22 +340,25 @@ function resetTimer() {
   updateTimerDisplay();
 }
 
-function finishTimerSession() {
+async function finishTimerSession() {
   pauseTimer();
   playGymCue('victory'); // Triumphant victory arpeggio
   const totalMins = Math.max(1, Math.round(((timerConfig.workTime + timerConfig.restTime) * timerConfig.totalSets) / 60));
   const estCalories = totalMins * 11; // ~11 kcal/min for HIIT
 
-  pulseStore.addWorkout({
-    name: 'Completed HIIT Session',
-    category: 'HIIT',
-    duration: totalMins,
-    calories: estCalories,
-    icon: '⚡'
-  });
-
-  renderWorkoutLog();
-  if (window.showToast) window.showToast(`🏆 HIIT Session Completed! +${estCalories} kcal burned 🔥`);
+  try {
+    await pulseStore.addWorkout({
+      name: 'Completed HIIT Session',
+      category: 'HIIT',
+      duration: totalMins,
+      calories: estCalories,
+      icon: '⚡'
+    });
+    renderWorkoutLog();
+    if (window.showToast) window.showToast(`🏆 HIIT Session Completed! +${estCalories} kcal burned 🔥`);
+  } catch (err) {
+    if (window.showToast) window.showToast(err.message || 'Could not save workout session.');
+  }
   resetTimer();
 }
 
@@ -410,41 +425,151 @@ function renderRoutines(category) {
   `).join('');
 }
 
-window.logRoutine = function(routineId) {
+window.logRoutine = async function(routineId) {
   const routine = ROUTINES.find(r => r.id === routineId);
   if (!routine) return;
 
-  pulseStore.addWorkout({
-    name: routine.name,
-    category: routine.category,
-    duration: routine.duration,
-    calories: routine.calories,
-    icon: routine.icon
-  });
-
-  renderWorkoutLog();
-  showToast(`Logged "${routine.name}" (+${routine.calories} kcal)`);
+  try {
+    await pulseStore.addWorkout({
+      name: routine.name,
+      category: routine.category,
+      duration: routine.duration,
+      calories: routine.calories,
+      icon: routine.icon
+    });
+    renderWorkoutLog();
+    showToast(`Logged "${routine.name}" (+${routine.calories} kcal)`);
+  } catch (err) {
+    showToast(err.message || 'Could not log routine. Please try again.');
+  }
 };
 
-function renderWorkoutLog() {
-  const container = document.getElementById('fullWorkoutLog');
-  const data = pulseStore.getData();
+window.deleteWorkoutEntry = async function(id) {
+  if (!confirm('Remove this workout from your log?')) return;
+  try {
+    await pulseStore.deleteWorkout(id);
+    renderWorkoutLog();
+    showToast('Workout removed.');
+  } catch (err) {
+    showToast(err.message || 'Could not remove workout.');
+  }
+};
 
-  if (!data.workouts || data.workouts.length === 0) {
-    container.innerHTML = '<p style="color: var(--text-subtle); padding: 14px 0;">No workouts in log yet.</p>';
+function setupCustomWorkouts() {
+  const form = document.getElementById('customWorkoutForm');
+  if (!form) return;
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = document.getElementById('customWorkoutName').value.trim();
+    const category = document.getElementById('customWorkoutCategory').value;
+    const duration = parseInt(document.getElementById('customWorkoutDuration').value, 10) || 20;
+    const calories = parseInt(document.getElementById('customWorkoutCalories').value, 10) || 200;
+
+    const iconMap = { HIIT: '⚡', Strength: '🏋️', Cardio: '🏃', Mobility: '🧘' };
+    try {
+      await pulseStore.saveCustomWorkout({
+        name,
+        category,
+        duration,
+        calories,
+        icon: iconMap[category] || '⚡'
+      });
+      form.reset();
+      document.getElementById('customWorkoutDuration').value = '20';
+      document.getElementById('customWorkoutCalories').value = '200';
+      renderCustomWorkouts();
+      showToast(`Saved custom workout "${name}"!`);
+    } catch (err) {
+      showToast(err.message || 'Could not save custom workout.');
+    }
+  });
+}
+
+window.logCustomWorkout = async function(id) {
+  const list = pulseStore.getCustomWorkouts() || [];
+  const w = list.find(item => String(item.id) === String(id));
+  if (!w) return;
+  try {
+    await pulseStore.addWorkout({
+      name: w.name,
+      category: w.category,
+      duration: w.duration,
+      calories: w.calories,
+      icon: w.icon || '⚡',
+      exercises: w.exercises || []
+    });
+    renderWorkoutLog();
+    showToast(`Logged "${w.name}" (+${w.calories} kcal)`);
+  } catch (err) {
+    showToast(err.message || 'Could not log custom workout.');
+  }
+};
+
+window.removeCustomWorkout = async function(id) {
+  if (!confirm('Delete this custom workout template?')) return;
+  try {
+    await pulseStore.deleteCustomWorkout(id);
+    renderCustomWorkouts();
+    showToast('Custom workout deleted.');
+  } catch (err) {
+    showToast(err.message || 'Could not delete custom workout.');
+  }
+};
+
+function renderCustomWorkouts() {
+  const container = document.getElementById('customWorkoutsList');
+  if (!container) return;
+
+  const list = pulseStore.getCustomWorkouts() || [];
+  if (list.length === 0) {
+    container.innerHTML = '<p style="color: var(--text-subtle); padding: 8px 0;">No custom workouts saved yet. Create your first template above!</p>';
     return;
   }
 
-  container.innerHTML = data.workouts.map(w => `
+  container.innerHTML = list.map(w => `
     <div class="activity-item">
       <div class="activity-meta">
-        <div class="activity-icon" style="background: rgba(139, 92, 246, 0.15);">${w.icon || '⚡'}</div>
+        <div class="activity-icon" style="background: rgba(6, 182, 212, 0.15);">${escapeHtml(w.icon || '⚡')}</div>
         <div>
-          <div class="activity-title">${w.name}</div>
-          <div class="activity-time">${w.time} • ${w.category} • ${w.duration} mins</div>
+          <div class="activity-title">${escapeHtml(w.name)}</div>
+          <div class="activity-time">${escapeHtml(w.category)} • ${Number(w.duration)} mins • ~${Number(w.calories)} kcal</div>
         </div>
       </div>
-      <div class="activity-stat">+${w.calories} kcal</div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="logCustomWorkout(${JSON.stringify(String(w.id))})">Log</button>
+        <button type="button" class="btn btn-sm" style="background:rgba(244,63,94,0.15);color:#f43f5e;border:1px solid rgba(244,63,94,0.3);padding:4px 10px;" onclick="removeCustomWorkout(${JSON.stringify(String(w.id))})" title="Delete template">✕</button>
+      </div>
     </div>
   `).join('');
+}
+
+function renderWorkoutLog() {
+  const container = document.getElementById('fullWorkoutLog');
+  if (!container) return;
+  const data = pulseStore.getData();
+
+  if (!data.workouts || data.workouts.length === 0) {
+    container.innerHTML = '<p style="color: var(--text-subtle); padding: 14px 0;">No workouts logged yet. Start the timer or log a routine above!</p>';
+    return;
+  }
+
+  container.innerHTML = data.workouts.map(w => {
+    const dateBadge = w.date ? `${escapeHtml(w.date)} • ` : '';
+    return `
+      <div class="activity-item">
+        <div class="activity-meta">
+          <div class="activity-icon" style="background: rgba(139, 92, 246, 0.15);">${escapeHtml(w.icon || '⚡')}</div>
+          <div>
+            <div class="activity-title">${escapeHtml(w.name)}</div>
+            <div class="activity-time">${dateBadge}${escapeHtml(w.time || '')} • ${escapeHtml(w.category)} • ${Number(w.duration)} mins</div>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="activity-stat">+${Number(w.calories)} kcal</div>
+          <button type="button" class="delete-meal-btn" style="background:transparent;border:none;color:#94a3b8;cursor:pointer;font-size:0.95rem;" onclick="deleteWorkoutEntry(${JSON.stringify(String(w.id))})" title="Delete workout">✕</button>
+        </div>
+      </div>
+    `;
+  }).join('');
 }

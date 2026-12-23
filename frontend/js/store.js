@@ -78,48 +78,145 @@ const DEFAULT_DATA = {
 class PulseStore {
   constructor() {
     this.data = this.load();
+    this.remote = {
+      active: false,
+      user: null,
+      profile: null,
+      settings: null,
+      goals: null,
+      activityByDate: {},
+      comparisons: {},
+      workouts: [],
+      customWorkouts: [],
+      mealsByDate: {},
+      customFoods: []
+    };
     this.initStreakState();
     this.applyAccent();
-    this.syncFromBackend();
+    this.setupAuthSync();
     this.setupStreakListeners();
   }
 
-  async syncFromBackend() {
-    if (!window.PulseAPI) return;
+  isRemoteActive() {
+    return Boolean(this.remote && this.remote.active);
+  }
+
+  setupAuthSync() {
+    window.addEventListener('pulse:auth-changed', (e) => {
+      const user = e.detail ? e.detail.user : null;
+      this.handleAuthChange(user);
+    });
+
+    if (window.PulseAuth && typeof window.PulseAuth.onAuthStateChanged === 'function') {
+      window.PulseAuth.onAuthStateChanged((user) => {
+        this.handleAuthChange(user);
+      });
+    }
+  }
+
+  async handleAuthChange(user) {
+    if (user && user.id) {
+      const userChanged = !this.remote.user || this.remote.user.id !== user.id;
+      this.remote.active = true;
+      this.remote.user = user;
+      this.remote.profile = user.profile ? { ...user.profile } : { name: user.displayName, streak: 0, accent: 'emerald' };
+      this.remote.settings = user.settings ? { ...user.settings } : { accentTheme: 'emerald', measurementSystem: 'metric', notificationsEnabled: true };
+      this.remote.goals = user.goals ? { ...user.goals } : { calories: 2200, water: 2500, steps: 10000, activeMins: 45 };
+      if (userChanged) {
+        this.remote.activityByDate = {};
+        this.remote.comparisons = {};
+        this.remote.workouts = [];
+        this.remote.customWorkouts = [];
+        this.remote.mealsByDate = {};
+        this.remote.customFoods = [];
+      }
+      this.applyAccent();
+      this.updateStreakUI(false);
+      await this.syncFromBackend();
+    } else if (this.remote.active) {
+      this.remote = {
+        active: false,
+        user: null,
+        profile: null,
+        goals: null,
+        activityByDate: {},
+        comparisons: {},
+        workouts: [],
+        customWorkouts: [],
+        mealsByDate: {},
+        customFoods: []
+      };
+      this.applyAccent();
+      this.updateStreakUI(false);
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'logout' } }));
+    }
+  }
+
+  async syncFromBackend(dateStr) {
+    if (!window.PulseAPI || !this.remote.active) return;
+    const targetDate = dateStr || this.getTodayDateString();
     try {
-      const [today, profileData, workouts, meals] = await Promise.all([
-        window.PulseAPI.getTodayActivity(),
-        window.PulseAPI.getProfile(),
-        window.PulseAPI.getWorkouts(),
-        window.PulseAPI.getMeals()
+      const [activityData, cmp7, workouts, customWorkouts, mealsRes, customFoods] = await Promise.all([
+        window.PulseAPI.getActivity(targetDate),
+        window.PulseAPI.getComparison('7d'),
+        window.PulseAPI.getWorkouts({ limit: 100 }),
+        window.PulseAPI.getCustomWorkouts(),
+        window.PulseAPI.getMeals(targetDate),
+        window.PulseAPI.getCustomFoods()
       ]);
 
-      let changed = false;
-      if (today) {
-        this.data.today = { ...this.data.today, ...today };
-        changed = true;
+      if (activityData) {
+        this.remote.activityByDate[targetDate] = activityData;
+        if (activityData.profile) this.remote.profile = { ...this.remote.profile, ...activityData.profile };
+        if (activityData.goals) this.remote.goals = { ...this.remote.goals, ...activityData.goals };
       }
-      if (profileData) {
-        if (profileData.profile) this.data.profile = { ...this.data.profile, ...profileData.profile };
-        if (profileData.goals) this.data.goals = { ...this.data.goals, ...profileData.goals };
-        changed = true;
+      if (cmp7) {
+        this.remote.comparisons['7d'] = cmp7;
       }
-      if (workouts && workouts.length) {
-        this.data.workouts = workouts;
-        changed = true;
+      if (Array.isArray(workouts)) {
+        this.remote.workouts = workouts;
       }
-      if (meals && meals.length) {
-        this.data.meals = meals;
-        changed = true;
+      if (Array.isArray(customWorkouts)) {
+        this.remote.customWorkouts = customWorkouts;
+      }
+      if (mealsRes && Array.isArray(mealsRes.data)) {
+        this.remote.mealsByDate[targetDate] = mealsRes.data;
+        if (mealsRes.goals) this.remote.goals = { ...this.remote.goals, ...mealsRes.goals };
+      }
+      if (Array.isArray(customFoods)) {
+        this.remote.customFoods = customFoods;
       }
 
-      if (changed) {
-        this.save();
-        this.applyAccent();
-      }
+      this.applyAccent();
+      this.updateStreakUI(false);
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { date: targetDate, source: 'backend' } }));
     } catch (e) {
-      // Offline fallback: keep local cache
+      console.warn('[PulseStore] Backend sync failed:', e.message);
     }
+  }
+
+  async fetchActivityForDate(dateStr) {
+    if (!this.remote.active || !window.PulseAPI) return this.getActivityForDate(dateStr);
+    const data = await window.PulseAPI.getActivity(dateStr);
+    if (data) {
+      this.remote.activityByDate[dateStr] = data;
+      if (data.profile) this.remote.profile = { ...this.remote.profile, ...data.profile };
+      if (data.goals) this.remote.goals = { ...this.remote.goals, ...data.goals };
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { date: dateStr, source: 'backend' } }));
+      return data;
+    }
+    return this.getActivityForDate(dateStr);
+  }
+
+  async fetchComparison(period = '7d') {
+    if (!this.remote.active || !window.PulseAPI) return this.getComparison(period);
+    const data = await window.PulseAPI.getComparison(period);
+    if (data) {
+      this.remote.comparisons[period] = data;
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { period, source: 'comparison' } }));
+      return data;
+    }
+    return this.getComparison(period);
   }
 
   load() {
@@ -294,9 +391,10 @@ class PulseStore {
   }
 
   updateStreakUI(isNewStreak = false) {
-    const streak = (this.data && this.data.profile && typeof this.data.profile.streak === 'number')
-      ? this.data.profile.streak
-      : 6;
+    const profile = this.remote.active && this.remote.profile ? this.remote.profile : (this.data && this.data.profile);
+    const streak = (profile && typeof profile.streak === 'number')
+      ? profile.streak
+      : (this.remote.active ? 0 : 6);
 
     // Update all streak count elements across the DOM
     const streakEls = document.querySelectorAll('#streakCount, #mobileStreakCount, .streak-count');
@@ -328,6 +426,38 @@ class PulseStore {
   // Get activity stats for any selected date
   getActivityForDate(dateStr) {
     const todayStr = this.getTodayDateString();
+    const targetDate = dateStr || todayStr;
+
+    if (this.remote.active) {
+      const cached = this.remote.activityByDate[targetDate];
+      if (cached) {
+        return {
+          date: targetDate,
+          isToday: targetDate === todayStr,
+          isEmpty: Boolean(cached.isEmpty),
+          calories: Number(cached.calories || 0),
+          steps: Number(cached.steps || 0),
+          water: Number(cached.water || 0),
+          activeMins: Number(cached.activeMins || 0),
+          workouts: cached.workouts || [],
+          meals: cached.meals || [],
+          timeline: cached.timeline || []
+        };
+      }
+      return {
+        date: targetDate,
+        isToday: targetDate === todayStr,
+        isEmpty: true,
+        calories: 0,
+        steps: 0,
+        water: 0,
+        activeMins: 0,
+        workouts: [],
+        meals: [],
+        timeline: []
+      };
+    }
+
     if (!dateStr || dateStr === todayStr) {
       return {
         date: todayStr,
@@ -392,6 +522,17 @@ class PulseStore {
 
   // Weekly & Monthly comparison calculation
   getComparison(period = '7d') {
+    if (this.remote.active) {
+      const remoteCmp = this.remote.comparisons[period];
+      if (remoteCmp) return remoteCmp;
+      return {
+        hasHistory: false,
+        period,
+        periodName: period === '30d' ? 'month' : 'week',
+        message: 'Log more days of activity to unlock period-over-period comparisons.'
+      };
+    }
+
     const history = this.data.dailyHistory || {};
     const dates = Object.keys(history).sort(); // chronological
     
@@ -468,8 +609,13 @@ class PulseStore {
 
   // Daily goal completion summary
   getGoalSummary(dateStr) {
+    const targetDate = dateStr || this.getTodayDateString();
+    if (this.remote.active && this.remote.activityByDate[targetDate] && this.remote.activityByDate[targetDate].goalSummary) {
+      return this.remote.activityByDate[targetDate].goalSummary;
+    }
+
     const act = this.getActivityForDate(dateStr);
-    const goals = this.data.goals;
+    const goals = this.remote.active && this.remote.goals ? this.remote.goals : this.data.goals;
 
     const stepsGoal = goals.steps || 10000;
     const waterGoal = goals.water || 2500;
@@ -544,6 +690,13 @@ class PulseStore {
 
   // Rule-based Personalized Daily Fitness Insights (Actual User Data)
   getInsights(dateStr) {
+    const targetDate = dateStr || this.getTodayDateString();
+    if (this.remote.active) {
+      const cached = this.remote.activityByDate[targetDate];
+      if (cached && Array.isArray(cached.insights)) return cached.insights;
+      return [];
+    }
+
     const act = this.getActivityForDate(dateStr);
     const goals = this.data.goals;
     const insights = [];
@@ -659,11 +812,44 @@ class PulseStore {
   }
 
   getData() {
+    if (this.remote.active) {
+      const todayStr = this.getTodayDateString();
+      const todayAct = this.remote.activityByDate[todayStr] || {
+        calories: 0,
+        steps: 0,
+        water: 0,
+        activeMins: 0,
+        timeline: []
+      };
+      return {
+        ...this.data,
+        profile: this.remote.profile || this.data.profile,
+        goals: this.remote.goals || this.data.goals,
+        today: {
+          calories: Number(todayAct.calories || 0),
+          water: Number(todayAct.water || 0),
+          steps: Number(todayAct.steps || 0),
+          activeMins: Number(todayAct.activeMins || 0)
+        },
+        workouts: this.remote.workouts || [],
+        customWorkouts: this.remote.customWorkouts || [],
+        meals: this.remote.mealsByDate[todayStr] || [],
+        customFoods: this.remote.customFoods || [],
+        timeline: todayAct.timeline || []
+      };
+    }
     return this.data;
   }
 
   // Quick Water Logging
-  addWater(amountMl) {
+  async addWater(amountMl, dateStr) {
+    if (this.remote.active && window.PulseAPI) {
+      const targetDate = dateStr || this.getTodayDateString();
+      await window.PulseAPI.addWater(amountMl, targetDate);
+      const updated = await this.fetchActivityForDate(targetDate);
+      return updated ? updated.water : 0;
+    }
+
     this.data.today.water = Math.max(0, this.data.today.water + amountMl);
     this.logTimeline({
       type: 'water',
@@ -673,12 +859,18 @@ class PulseStore {
       icon: '💧'
     });
     this.save();
-    if (window.PulseAPI) window.PulseAPI.addWater(amountMl);
     return this.data.today.water;
   }
 
   // Quick Steps Logging
-  addSteps(steps) {
+  async addSteps(steps, dateStr) {
+    if (this.remote.active && window.PulseAPI) {
+      const targetDate = dateStr || this.getTodayDateString();
+      await window.PulseAPI.addSteps(steps, targetDate);
+      const updated = await this.fetchActivityForDate(targetDate);
+      return updated;
+    }
+
     this.data.today.steps += steps;
     // Estimate calories burned (approx 0.04 kcal per step)
     const burned = Math.round(steps * 0.04);
@@ -691,11 +883,43 @@ class PulseStore {
       icon: '👟'
     });
     this.save();
-    if (window.PulseAPI) window.PulseAPI.addSteps(steps);
   }
 
   // Add a Workout
-  addWorkout(workout) {
+  async addWorkout(workout, dateStr) {
+    if (this.remote.active && window.PulseAPI) {
+      const targetDate = dateStr || this.getTodayDateString();
+      const res = await window.PulseAPI.addWorkout({
+        name: workout.name || 'Custom Session',
+        category: workout.category || 'Fitness',
+        duration: parseInt(workout.duration, 10) || 20,
+        calories: parseInt(workout.calories, 10) || 180,
+        icon: workout.icon || '🔥',
+        notes: workout.notes || undefined,
+        exercises: workout.exercises || undefined,
+        date: targetDate
+      });
+      if (res && res.success && res.data) {
+        if (this.remote.profile && typeof res.streak === 'number') {
+          this.remote.profile.streak = res.streak;
+          this.remote.profile.lastExerciseDate = res.lastExerciseDate;
+          this.updateStreakUI(Boolean(res.streakUpdated));
+        }
+        const [updatedList] = await Promise.all([
+          window.PulseAPI.getWorkouts({ limit: 100 }),
+          this.fetchActivityForDate(targetDate)
+        ]);
+        if (Array.isArray(updatedList)) this.remote.workouts = updatedList;
+        window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'workout-add' } }));
+        return {
+          ...res.data,
+          streakUpdated: res.streakUpdated,
+          streak: res.streak
+        };
+      }
+      return null;
+    }
+
     const newEntry = {
       id: Date.now(),
       name: workout.name || 'Custom Session',
@@ -716,21 +940,66 @@ class PulseStore {
       stat: `+${newEntry.calories} kcal`,
       icon: newEntry.icon
     });
-    
+
     // Automatically update streak upon recording exercise session!
     const streakResult = this.recordExerciseStreak();
 
     this.save();
-    if (window.PulseAPI) window.PulseAPI.addWorkout(newEntry);
     return { ...newEntry, streakUpdated: streakResult.updated, streak: streakResult.streak };
   }
 
+  // Fetch meals for a specific date (Phase 6 MySQL)
+  async fetchMealsForDate(dateStr) {
+    const targetDate = dateStr || this.getTodayDateString();
+    if (!this.remote.active || !window.PulseAPI) {
+      return this.getActivityForDate(targetDate).meals || [];
+    }
+    const res = await window.PulseAPI.getMeals(targetDate);
+    if (res && Array.isArray(res.data)) {
+      this.remote.mealsByDate[targetDate] = res.data;
+      if (res.goals) this.remote.goals = { ...this.remote.goals, ...res.goals };
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { date: targetDate, source: 'meals' } }));
+      return res.data;
+    }
+    return this.remote.mealsByDate[targetDate] || [];
+  }
+
+  getMealsForDate(dateStr) {
+    const targetDate = dateStr || this.getTodayDateString();
+    if (this.remote.active) {
+      return this.remote.mealsByDate[targetDate] || [];
+    }
+    return this.getActivityForDate(targetDate).meals || [];
+  }
+
   // Add a Meal
-  addMeal(meal) {
+  async addMeal(meal) {
+    if (this.remote.active && window.PulseAPI) {
+      const targetDate = meal.date || this.getTodayDateString();
+      const res = await window.PulseAPI.addMeal({
+        name: meal.name,
+        type: meal.type,
+        date: targetDate,
+        servingQty: meal.servingQty || 1,
+        servingUnit: meal.servingUnit || 'serving',
+        calories: Number(meal.calories) || 0,
+        protein: Number(meal.protein) || 0,
+        carbs: Number(meal.carbs) || 0,
+        fat: Number(meal.fat) || 0
+      });
+      await Promise.all([
+        this.fetchMealsForDate(targetDate),
+        this.fetchActivityForDate(targetDate)
+      ]);
+      return res && res.data ? res.data : null;
+    }
+
     const newEntry = {
       id: Date.now(),
       name: meal.name,
       type: meal.type,
+      servingQty: Number(meal.servingQty) || 1,
+      servingUnit: meal.servingUnit || 'serving',
       calories: parseInt(meal.calories, 10) || 0,
       protein: parseInt(meal.protein, 10) || 0,
       carbs: parseInt(meal.carbs, 10) || 0,
@@ -747,47 +1016,201 @@ class PulseStore {
       icon: '🥣'
     });
     this.save();
-    if (window.PulseAPI) window.PulseAPI.addMeal(newEntry);
     return newEntry;
   }
 
+  // Edit / Update Meal
+  async updateMeal(id, meal) {
+    if (this.remote.active && window.PulseAPI) {
+      const targetDate = meal.date || this.getTodayDateString();
+      const res = await window.PulseAPI.updateMeal(id, {
+        name: meal.name,
+        type: meal.type,
+        date: targetDate,
+        servingQty: meal.servingQty || 1,
+        servingUnit: meal.servingUnit || 'serving',
+        calories: Number(meal.calories) || 0,
+        protein: Number(meal.protein) || 0,
+        carbs: Number(meal.carbs) || 0,
+        fat: Number(meal.fat) || 0
+      });
+      await Promise.all([
+        this.fetchMealsForDate(targetDate),
+        this.fetchActivityForDate(targetDate)
+      ]);
+      return res && res.data ? res.data : null;
+    }
+
+    const idx = this.data.meals.findIndex(m => String(m.id) === String(id));
+    if (idx !== -1) {
+      this.data.meals[idx] = {
+        ...this.data.meals[idx],
+        name: meal.name,
+        type: meal.type,
+        servingQty: Number(meal.servingQty) || 1,
+        servingUnit: meal.servingUnit || 'serving',
+        calories: parseInt(meal.calories, 10) || 0,
+        protein: parseInt(meal.protein, 10) || 0,
+        carbs: parseInt(meal.carbs, 10) || 0,
+        fat: parseInt(meal.fat, 10) || 0
+      };
+      this.save();
+      return this.data.meals[idx];
+    }
+    return null;
+  }
+
   // Delete Meal
-  deleteMeal(id) {
-    this.data.meals = this.data.meals.filter(m => m.id !== id);
+  async deleteMeal(id, dateStr) {
+    if (this.remote.active && window.PulseAPI) {
+      const targetDate = dateStr || this.getTodayDateString();
+      await window.PulseAPI.deleteMeal(id);
+      await Promise.all([
+        this.fetchMealsForDate(targetDate),
+        this.fetchActivityForDate(targetDate)
+      ]);
+      return true;
+    }
+    this.data.meals = this.data.meals.filter(m => String(m.id) !== String(id));
     this.save();
-    if (window.PulseAPI) window.PulseAPI.deleteMeal(id);
+    return true;
+  }
+
+  getRemoteCustomFoods() {
+    return this.remote.active ? (this.remote.customFoods || []) : null;
+  }
+
+  async saveCustomFoodRemote(food) {
+    if (!this.remote.active || !window.PulseAPI) return null;
+    const res = await window.PulseAPI.saveCustomFood(food);
+    const updated = await window.PulseAPI.getCustomFoods();
+    if (Array.isArray(updated)) this.remote.customFoods = updated;
+    return res && res.data ? res.data : null;
   }
 
   // Update Goals
-  updateGoals(goals) {
+  async updateGoals(goals) {
+    if (this.remote.active && window.PulseAPI) {
+      const res = await window.PulseAPI.updateGoals(goals);
+      if (res && res.goals) {
+        this.remote.goals = { ...this.remote.goals, ...res.goals };
+        window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'goals' } }));
+      }
+      return res;
+    }
     this.data.goals = { ...this.data.goals, ...goals };
     this.save();
-    if (window.PulseAPI) window.PulseAPI.updateGoals(goals);
+    return this.data.goals;
   }
 
   // Update Profile & Accent
-  updateProfile(profile) {
+  async updateProfile(profile) {
+    if (this.remote.active && window.PulseAPI) {
+      let result = null;
+      if (profile.accent !== undefined) {
+        const prefRes = await window.PulseAPI.updatePreferences({ accentTheme: profile.accent });
+        if (prefRes && prefRes.settings) {
+          this.remote.settings = { ...this.remote.settings, ...prefRes.settings };
+          this.remote.profile = { ...(this.remote.profile || {}), accent: prefRes.settings.accentTheme };
+        }
+        result = prefRes;
+      }
+      if (profile.name !== undefined || profile.displayName !== undefined || profile.age !== undefined || profile.heightCm !== undefined || profile.gender !== undefined) {
+        const profRes = await window.PulseAPI.updateProfile({
+          displayName: profile.displayName ?? profile.name,
+          age: profile.age,
+          heightCm: profile.heightCm,
+          gender: profile.gender
+        });
+        if (profRes && profRes.profile) {
+          this.remote.profile = { ...this.remote.profile, ...profRes.profile };
+        }
+        result = profRes;
+      }
+      this.applyAccent();
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'profile' } }));
+      return result;
+    }
     this.data.profile = { ...this.data.profile, ...profile };
     this.save();
     this.applyAccent();
-    if (window.PulseAPI) window.PulseAPI.updateProfile(profile);
+    return this.data.profile;
+  }
+
+  async updatePreferences(prefs) {
+    if (this.remote.active && window.PulseAPI) {
+      const res = await window.PulseAPI.updatePreferences(prefs);
+      if (res && res.settings) {
+        this.remote.settings = { ...this.remote.settings, ...res.settings };
+        this.remote.profile = { ...(this.remote.profile || {}), accent: res.settings.accentTheme };
+      }
+      this.applyAccent();
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'preferences' } }));
+      return res;
+    }
+    if (prefs.accentTheme) {
+      this.data.profile.accent = prefs.accentTheme;
+      this.save();
+      this.applyAccent();
+    }
+    return prefs;
   }
 
   applyAccent() {
-    const accent = (this.data && this.data.profile && this.data.profile.accent) ? this.data.profile.accent : 'emerald';
+    const activeProfile = this.remote && this.remote.active && this.remote.profile
+      ? this.remote.profile
+      : (this.data && this.data.profile);
+    const accent = (activeProfile && activeProfile.accent) ? activeProfile.accent : 'emerald';
     document.documentElement.setAttribute('data-accent', accent);
     if (document.body) {
       document.body.setAttribute('data-accent', accent);
     }
   }
 
-  // Custom Workouts Management (Phase 3.8)
+  // Delete a logged workout session
+  async deleteWorkout(id) {
+    if (this.remote.active && window.PulseAPI) {
+      await window.PulseAPI.deleteWorkout(id);
+      const updatedList = await window.PulseAPI.getWorkouts({ limit: 100 });
+      if (Array.isArray(updatedList)) this.remote.workouts = updatedList;
+      await this.fetchActivityForDate(this.getTodayDateString());
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'workout-delete' } }));
+      return true;
+    }
+    this.data.workouts = (this.data.workouts || []).filter(w => String(w.id) !== String(id));
+    this.save();
+    return true;
+  }
+
+  // Custom Workouts Management (Phase 3.8 / Phase 5 MySQL)
   getCustomWorkouts() {
+    if (this.remote.active) return this.remote.customWorkouts || [];
     if (!this.data.customWorkouts) this.data.customWorkouts = [];
     return this.data.customWorkouts;
   }
 
-  saveCustomWorkout(workout) {
+  async saveCustomWorkout(workout) {
+    if (this.remote.active && window.PulseAPI) {
+      const payload = {
+        name: workout.name,
+        category: workout.category || 'HIIT',
+        difficulty: workout.difficulty || 'Intermediate',
+        equipment: workout.equipment || 'No equipment',
+        duration: parseInt(workout.duration, 10) || 15,
+        calories: parseInt(workout.calories, 10) || 150,
+        icon: workout.icon || '⚡',
+        desc: workout.desc || '',
+        exercises: Array.isArray(workout.exercises) ? workout.exercises : []
+      };
+      const res = workout.id
+        ? await window.PulseAPI.updateCustomWorkout(workout.id, payload)
+        : await window.PulseAPI.createCustomWorkout(payload);
+      const updated = await window.PulseAPI.getCustomWorkouts();
+      if (Array.isArray(updated)) this.remote.customWorkouts = updated;
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'custom-workout-save' } }));
+      return res && res.data ? res.data : null;
+    }
+
     if (!this.data.customWorkouts) this.data.customWorkouts = [];
     if (workout.id) {
       const idx = this.data.customWorkouts.findIndex(w => w.id === workout.id);
@@ -804,15 +1227,33 @@ class PulseStore {
     return workout;
   }
 
-  deleteCustomWorkout(id) {
-    if (!this.data.customWorkouts) return;
-    this.data.customWorkouts = this.data.customWorkouts.filter(w => w.id !== id);
+  async deleteCustomWorkout(id) {
+    if (this.remote.active && window.PulseAPI) {
+      await window.PulseAPI.deleteCustomWorkout(id);
+      const updated = await window.PulseAPI.getCustomWorkouts();
+      if (Array.isArray(updated)) this.remote.customWorkouts = updated;
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'custom-workout-delete' } }));
+      return true;
+    }
+
+    if (!this.data.customWorkouts) return false;
+    this.data.customWorkouts = this.data.customWorkouts.filter(w => String(w.id) !== String(id));
     this.save();
+    return true;
   }
 
-  // Workout History Calendar Mapping (Phase 3.7)
+  // Workout History Calendar Mapping
   getWorkoutsForCalendar() {
     const calendarMap = {};
+    if (this.remote.active) {
+      for (const w of (this.remote.workouts || [])) {
+        const dKey = w.date || this.getTodayDateString();
+        if (!calendarMap[dKey]) calendarMap[dKey] = [];
+        calendarMap[dKey].push(w);
+      }
+      return calendarMap;
+    }
+
     const todayStr = this.getTodayDateString();
     
     // Today's workouts

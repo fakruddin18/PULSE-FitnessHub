@@ -612,6 +612,33 @@
       <!-- Populated via workouts.js -->
     </div>
 
+    <!-- Custom Workouts Builder & Saved Templates -->
+    <div class="card" style="margin-bottom: 24px;">
+      <div class="card-header">
+        <div class="card-title">
+          <div class="card-icon" style="background: rgba(6, 182, 212, 0.15); color: #06b6d4;">⚡</div>
+          Custom Workouts
+        </div>
+      </div>
+
+      <form id="customWorkoutForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px;">
+        <input type="text" id="customWorkoutName" class="form-input" placeholder="Workout name (e.g. Morning Core)" maxlength="120" required>
+        <select id="customWorkoutCategory" class="form-select">
+          <option value="HIIT">HIIT</option>
+          <option value="Strength">Strength</option>
+          <option value="Cardio">Cardio</option>
+          <option value="Mobility">Mobility</option>
+        </select>
+        <input type="number" id="customWorkoutDuration" class="form-input" placeholder="Mins" min="1" max="600" value="20" required>
+        <input type="number" id="customWorkoutCalories" class="form-input" placeholder="Est. kcal" min="0" max="10000" value="200" required>
+        <button type="submit" class="btn btn-primary" style="justify-content: center;">Save Custom</button>
+      </form>
+
+      <div class="activity-list" id="customWorkoutsList">
+        <!-- Rendered via workouts.js -->
+      </div>
+    </div>
+
     <!-- Logged Workouts History Table -->
     <div class="card" style="margin-bottom: 50px;">
       <div class="card-header">
@@ -651,6 +678,8 @@
     </a>
   </nav>
 
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
   <script src="js/store.js"></script>
   <script src="js/workouts.js"></script>
   <script src="js/notifications.js"></script>

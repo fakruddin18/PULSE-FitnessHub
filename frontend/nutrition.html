@@ -433,8 +433,8 @@
     <div class="macro-overview-card">
       <div class="macro-calories-box">
         <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-subtle); text-transform: uppercase;">CALORIES IN</span>
-        <div style="font-size: 3rem; font-weight: 800; font-family: var(--font-mono); margin: 6px 0;" id="totalConsumedCalories">1,240</div>
-        <div style="font-size: 0.85rem; color: var(--text-muted);">Target: <strong>2,200</strong> kcal</div>
+        <div style="font-size: 3rem; font-weight: 800; font-family: var(--font-mono); margin: 6px 0;" id="totalConsumedCalories">0</div>
+        <div style="font-size: 0.85rem; color: var(--text-muted);">Target: <strong id="targetCaloriesText">2,200</strong> kcal</div>
       </div>
 
       <div class="macro-bars-list">
@@ -442,10 +442,10 @@
         <div class="macro-bar-item">
           <div class="macro-header-row">
             <span style="color: #10b981;">Protein</span>
-            <span class="macro-val"><span id="totalProtein">96</span>g / 150g</span>
+            <span class="macro-val"><span id="totalProtein">0</span>g / <span id="targetProteinText">150</span>g</span>
           </div>
           <div class="progress-track">
-            <div id="barProtein" class="progress-fill" style="width: 64%; background: #10b981;"></div>
+            <div id="barProtein" class="progress-fill" style="width: 0%; background: #10b981;"></div>
           </div>
         </div>
 
@@ -453,10 +453,10 @@
         <div class="macro-bar-item">
           <div class="macro-header-row">
             <span style="color: #f59e0b;">Carbohydrates</span>
-            <span class="macro-val"><span id="totalCarbs">112</span>g / 220g</span>
+            <span class="macro-val"><span id="totalCarbs">0</span>g / <span id="targetCarbsText">220</span>g</span>
           </div>
           <div class="progress-track">
-            <div id="barCarbs" class="progress-fill" style="width: 51%; background: #f59e0b;"></div>
+            <div id="barCarbs" class="progress-fill" style="width: 0%; background: #f59e0b;"></div>
           </div>
         </div>
 
@@ -464,10 +464,10 @@
         <div class="macro-bar-item">
           <div class="macro-header-row">
             <span style="color: #8b5cf6;">Healthy Fats</span>
-            <span class="macro-val"><span id="totalFat">38</span>g / 65g</span>
+            <span class="macro-val"><span id="totalFat">0</span>g / <span id="targetFatText">65</span>g</span>
           </div>
           <div class="progress-track">
-            <div id="barFat" class="progress-fill" style="width: 58%; background: #8b5cf6;"></div>
+            <div id="barFat" class="progress-fill" style="width: 0%; background: #8b5cf6;"></div>
           </div>
         </div>
       </div>
@@ -554,19 +554,26 @@
             <span>Save unlisted food to my custom database for next time</span>
           </label>
 
-          <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; margin-top: 14px;">
-            Add to Daily Log
-          </button>
+          <input type="hidden" id="editingMealId" value="">
+          <div style="display: flex; gap: 10px; margin-top: 14px;">
+            <button type="submit" id="mealSubmitBtn" class="btn btn-primary" style="flex: 1; justify-content: center;">
+              Add to Daily Log
+            </button>
+            <button type="button" id="cancelEditMealBtn" class="btn btn-secondary" style="display: none;">
+              Cancel
+            </button>
+          </div>
         </form>
       </div>
 
       <!-- Right: Today's Grouped Meal Diary -->
       <div class="card" style="grid-column: span 7;">
-        <div class="card-header">
+        <div class="card-header" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
           <div class="card-title">
             <div class="card-icon" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b;">📖</div>
-            Today's Food Diary
+            <span id="diaryHeadingText">Today's Food Diary</span>
           </div>
+          <input type="date" id="nutritionDatePicker" class="form-input" style="width: auto; padding: 6px 10px; font-size: 0.8rem;" aria-label="Select nutrition diary date">
         </div>
 
         <div id="mealDiaryContainer">
@@ -601,13 +608,8 @@
     </a>
   </nav>
 
-  <!-- Firebase Web SDK (Compat) -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-config.js"></script>
-  <script src="js/auth.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
   <script src="js/store.js"></script>
   <script src="js/nutrition.js"></script>
   <script src="js/notifications.js"></script>

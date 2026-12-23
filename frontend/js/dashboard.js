@@ -7,6 +7,18 @@
 let currentSelectedDate = '';
 let currentPeriod = '7d';
 
+function escapeHtml(text) {
+  const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+  return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
+}
+
+function formatLocalDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   currentSelectedDate = pulseStore.getTodayDateString();
   setupDateSelector();
@@ -15,6 +27,11 @@ document.addEventListener('DOMContentLoaded', () => {
   setupQuickActions();
   setupModal();
   renderDashboard(currentSelectedDate);
+
+  window.addEventListener('pulse:data-updated', () => {
+    renderDashboard(currentSelectedDate);
+    renderComparison(currentPeriod);
+  });
 });
 
 // 2.1 Date Selector Implementation (Neon Animated Controller)
@@ -40,7 +57,7 @@ function setupDateSelector() {
   function getYesterdayStr() {
     const d = new Date(todayStr + 'T00:00:00');
     d.setDate(d.getDate() - 1);
-    return d.toISOString().split('T')[0];
+    return formatLocalDate(d);
   }
 
   function updateDateUI(dateStr) {
@@ -109,6 +126,12 @@ function setupDateSelector() {
     }
 
     renderDashboard(dateStr);
+
+    if (pulseStore.isRemoteActive && pulseStore.isRemoteActive()) {
+      pulseStore.fetchActivityForDate(dateStr).then(() => {
+        if (currentSelectedDate === dateStr) renderDashboard(dateStr);
+      });
+    }
   }
 
   // Quick Tab Clicks
@@ -124,8 +147,7 @@ function setupDateSelector() {
     prevBtn.addEventListener('click', () => {
       const d = new Date(currentSelectedDate + 'T00:00:00');
       d.setDate(d.getDate() - 1);
-      const newStr = d.toISOString().split('T')[0];
-      updateDateUI(newStr);
+      updateDateUI(formatLocalDate(d));
     });
   }
 
@@ -135,8 +157,7 @@ function setupDateSelector() {
       if (currentSelectedDate === todayStr) return;
       const d = new Date(currentSelectedDate + 'T00:00:00');
       d.setDate(d.getDate() + 1);
-      const newStr = d.toISOString().split('T')[0];
-      updateDateUI(newStr);
+      updateDateUI(formatLocalDate(d));
     });
   }
 
@@ -168,7 +189,7 @@ function renderDashboard(dateStr = currentSelectedDate) {
   // Profile Welcome & Streak
   const welcomeEl = document.getElementById('welcomeUser');
   if (welcomeEl) {
-    welcomeEl.innerHTML = `Welcome back, <span class="user-highlight">${storeData.profile.name}</span> 👋`;
+    welcomeEl.innerHTML = `Welcome back, <span class="user-highlight">${escapeHtml(storeData.profile.name)}</span> 👋`;
   }
   const streakEl = document.getElementById('streakCount');
   if (streakEl) streakEl.textContent = storeData.profile.streak;
@@ -372,13 +393,13 @@ function renderTimeline(dateStr) {
   container.innerHTML = events.slice(0, 8).map(item => `
     <div class="timeline-item">
       <div class="timeline-meta">
-        <div class="timeline-icon">${item.icon || '⚡'}</div>
+        <div class="timeline-icon">${escapeHtml(item.icon || '⚡')}</div>
         <div>
-          <div class="timeline-title">${item.title}</div>
-          <div class="timeline-subtext">${item.description} • ${item.time}</div>
+          <div class="timeline-title">${escapeHtml(item.title)}</div>
+          <div class="timeline-subtext">${escapeHtml(item.description)} • ${escapeHtml(item.time)}</div>
         </div>
       </div>
-      <div class="timeline-stat-badge">${item.stat || ''}</div>
+      <div class="timeline-stat-badge">${escapeHtml(item.stat || '')}</div>
     </div>
   `).join('');
 }
@@ -540,30 +561,37 @@ function setupInteractiveRings() {
 }
 
 function setupQuickActions() {
+  async function handleAddWater(amount, msg, playTone = false) {
+    try {
+      await pulseStore.addWater(amount, currentSelectedDate);
+      renderDashboard(currentSelectedDate);
+      if (playTone) playWaterDropTone();
+      showToast(msg);
+    } catch (err) {
+      showToast(err.message || 'Could not log water. Please try again.');
+    }
+  }
+
   const addW250 = document.getElementById('addWater250');
   if (addW250) {
-    addW250.addEventListener('click', () => {
-      pulseStore.addWater(250);
-      renderDashboard(currentSelectedDate);
-      showToast('Added 250ml water 💧');
-    });
+    addW250.addEventListener('click', () => handleAddWater(250, 'Added 250ml water 💧'));
   }
 
   const addW500 = document.getElementById('addWater500');
   if (addW500) {
-    addW500.addEventListener('click', () => {
-      pulseStore.addWater(500);
-      renderDashboard(currentSelectedDate);
-      showToast('Added 500ml water 💧');
-    });
+    addW500.addEventListener('click', () => handleAddWater(500, 'Added 500ml water 💧'));
   }
 
   const addSteps = document.getElementById('addStepsQuick');
   if (addSteps) {
-    addSteps.addEventListener('click', () => {
-      pulseStore.addSteps(1000);
-      renderDashboard(currentSelectedDate);
-      showToast('Logged +1,000 steps! 👟');
+    addSteps.addEventListener('click', async () => {
+      try {
+        await pulseStore.addSteps(1000, currentSelectedDate);
+        renderDashboard(currentSelectedDate);
+        showToast('Logged +1,000 steps! 👟');
+      } catch (err) {
+        showToast(err.message || 'Could not log steps. Please try again.');
+      }
     });
   }
 
@@ -573,10 +601,7 @@ function setupQuickActions() {
 
   function handleQuickDrink(e) {
     e.stopPropagation();
-    pulseStore.addWater(250);
-    renderDashboard(currentSelectedDate);
-    playWaterDropTone();
-    showToast('+250ml Water logged (1 glass) 💧');
+    handleAddWater(250, '+250ml Water logged (1 glass) 💧', true);
   }
 
   if (quickDrinkBtn) {
@@ -827,7 +852,7 @@ function setupModal() {
   }
 
   if (form) {
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = document.getElementById('modalWorkoutName').value;
       const category = document.getElementById('modalCategory').value;
@@ -840,11 +865,15 @@ function setupModal() {
       if (category === 'HIIT') icon = '⚡';
       if (category === 'Yoga') icon = '🧘';
 
-      pulseStore.addWorkout({ name, category, duration, calories, icon });
-      renderDashboard(currentSelectedDate);
-      if (modal) modal.classList.remove('active');
-      form.reset();
-      showToast('Workout successfully saved!');
+      try {
+        await pulseStore.addWorkout({ name, category, duration, calories, icon }, currentSelectedDate);
+        renderDashboard(currentSelectedDate);
+        if (modal) modal.classList.remove('active');
+        form.reset();
+        showToast('Workout successfully saved!');
+      } catch (err) {
+        showToast(err.message || 'Could not save workout. Please try again.');
+      }
     });
   }
 }
@@ -857,6 +886,9 @@ function setupPeriodPills() {
       p.classList.add('active');
       currentPeriod = p.getAttribute('data-period') || '7d';
       renderComparison(currentPeriod);
+      if (pulseStore.isRemoteActive && pulseStore.isRemoteActive()) {
+        pulseStore.fetchComparison(currentPeriod).then(() => renderComparison(currentPeriod));
+      }
       showToast(`Period comparison updated: ${p.textContent} 📊`);
     });
   });

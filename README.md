@@ -1,77 +1,235 @@
-# Pulse | Fitness & Wellness Hub
+# Pulse | Fitness & Wellness Hub (Full-Stack Edition)
 
-> **Pulse** is a lightweight, responsive 5-page fitness and health tracking web application built with pure **HTML5, CSS3, and modern JavaScript (ES6+)**. It features concentric activity rings, an audio-synthesized HIIT interval timer, food & macro tracking, interactive SVG performance analytics, and dynamic theme customization with local storage persistence.
+> **Pulse** is a responsive 5-page full-stack fitness and wellness tracking web application built with **HTML5, CSS3, and Vanilla JavaScript (ES6+)** on the frontend, powered by a **Node.js + Express.js** REST API and **MySQL 8.0** database on the backend.
 
----
-
-## 🌟 Highlights
-- ⚡ **Zero External Dependencies** — Runs completely in the browser without bundlers or heavy frameworks.
-- 🎯 **5 Core Hubs** — Dashboard overview, HIIT workouts & timer, nutrition & macros, analytics & heatmaps, and customizable settings.
-- 🔊 **Web Audio Synthesizer** — Built-in procedural audio beeps for interval workout transitions.
-- 📊 **Pure SVG Visualizations** — Dynamic concentric rings and weekly bar charts with zero chart libraries.
-- 🎨 **Glassmorphism Dark UI** — 4 switchable accent themes with persistent user state via `localStorage`.
+It preserves the dark glassmorphism UI, concentric activity rings, Web Audio HIIT interval timer, smart macro auto-calculator, interactive SVG analytics charts, custom liquid scrollbar, and guest-mode fallback while adding secure session-based user accounts and persistent MySQL storage.
 
 ---
 
-## 🚀 Features Across the 5 Web Pages
+## 🛠️ Technology Stack
 
-### 1. `index.html` (Dashboard Overview)
-* **Concentric SVG Activity Rings:** Real-time animated rings for Move (Calories), Exercise (Time), and Hydration (Water).
-* **Telemetry Metric Cards:** Displays daily metrics (Calories burned, Steps taken, Hydration level, and Active exercise duration).
-* **Quick-Action Buttons:** Instant `+250ml` / `+500ml` water logging and `+1,000` steps loggers.
-* **Activity Streams:** Displays today's logged workouts and nutrition entries.
-* **Modal Dialog:** Quick workout logger dialog with validation.
+### Frontend
+- **HTML5 & CSS3** (responsive dark glassmorphism design system, 4 switchable neon accent themes)
+- **Vanilla JavaScript (ES6+)** + **Fetch API** (`credentials: 'include'`)
+- **Pure SVG Visualizations** (concentric activity rings & interactive bar charts — zero chart libraries)
+- **Web Audio API Synthesizer** (procedural workout timer cues)
+- **Progressive Web App (PWA)** (`manifest.json` + Service Worker bypassing `/api/*`)
 
-### 2. `workouts.html` (Workouts & Interval Training)
-* **Live HIIT / Tabata Audio Interval Timer:**
-  * Tracks `WORK` vs `REST` phases with color indicators.
-  * Web Audio API synthesized sound beeps on countdown transitions.
-  * Presets: Classic HIIT (30s/15s), Tabata (20s/10s), Endurance (45s/15s).
-  * Auto-logs completed workouts to the store upon timer completion.
-* **Workout Routine Library:** Filterable by HIIT, Strength, Cardio, and Yoga/Mobility.
-* **One-Click Logging:** Click "Log Completed" on any routine to record it.
+### Backend
+- **Node.js** & **Express.js** (REST API architecture, same-origin static frontend serving)
+- **MySQL 8.0** with **mysql2** promise connection pool (parameterized SQL queries)
+- **MySQL Workbench** for schema management and inspection
 
-### 3. `nutrition.html` (Nutrition & Macro Tracker)
-* **Macro Progress Bars:** Real-time visual tracking of Protein, Carbohydrates, and Fats against daily targets.
-* **Food Diary:** Grouped breakdown by meal slots (Breakfast, Lunch, Dinner, Snacks) with calculated sub-calories.
-* **Item Management:** Add custom meals or use 1-click quick suggestions, with deletion support.
-
-### 4. `analytics.html` (Performance Trends & Visual Charts)
-* **Dynamic SVG Bar Chart:** 7-day interactive bar chart switchable between Calories, Steps, and Hydration metrics with hover tooltips.
-* **Monthly Intensity Heatmap:** 28-day color-coded activity grid.
-* **Weekly Averages:** Daily burn averages, step velocity, and consistency scores.
-
-### 5. `settings.html` (Goals & Customization)
-* **Target Preferences:** Configure personalized goals for daily calories, water, steps, and exercise minutes.
-* **Accent Theme Switcher:** 4 live theme accents (Emerald Green, Cyan Sky, Royal Purple, Rose Neon) persisted across all pages.
-* **Data Management:** Export your entire activity history as a downloadable JSON file, or reset to demo defaults.
+### Security
+- **bcrypt** (cost factor 12) for password hashing — plain-text passwords are never stored
+- **express-session** + **express-mysql-session** (server-side sessions stored in MySQL)
+- HTTP-only, `SameSite=Lax` cookies (`Secure` in production) with session regeneration on login/register
+- **Helmet** security headers & Content Security Policy
+- **express-rate-limit** (general API limiter + stricter auth credential limiter)
+- Strict input validation & per-user ownership checks on every protected route
+- Environment variables via **dotenv** (`.env` is gitignored and never committed)
 
 ---
 
-## 📂 Project Architecture
+## 📂 Project Structure
 
 ```text
 pulse-fitness-hub/
-├── index.html          # Overview Dashboard
-├── workouts.html       # Workout routines & audio interval timer
-├── nutrition.html      # Food log & macro tracking
-├── analytics.html      # Weekly SVG charts & 28-day heatmap
-├── settings.html       # Goal configuration & theme accent picker
-├── css/
-│   └── style.css       # Glassmorphism dark dashboard design system
-└── js/
-    ├── store.js        # Central state management & localStorage sync
-    ├── dashboard.js    # Activity ring controller & overview bindings
-    ├── workouts.js     # Web Audio beeper & timer engine
-    ├── nutrition.js    # Macro calculator & food diary controller
-    ├── analytics.js    # SVG bar chart renderer & metrics switcher
-    └── settings.js     # Profile, theme switcher, & JSON export
+├── frontend/
+│   ├── index.html               # Overview Dashboard (rings, metrics, date selector, timeline, insights)
+│   ├── workouts.html            # HIIT timer, routine library, custom workouts & workout log
+│   ├── nutrition.html           # Macro progress bars, smart food calc, add/edit/delete meal diary
+│   ├── analytics.html           # 7D/30D SVG charts, 28-day real heatmap & weight history
+│   ├── settings.html            # Profile, goals, macro targets, theme, units, export & migration
+│   ├── manifest.json            # PWA manifest
+│   ├── sw.js                    # Service worker (bypasses /api/* caching)
+│   ├── css/style.css            # Complete dark glassmorphism design system
+│   ├── icons/                   # PWA icons & favicon
+│   ├── images/workouts/         # Local routine images
+│   └── js/
+│       ├── api.js               # Reusable Fetch API client
+│       ├── auth.js              # Session-based auth modal & user dropdown
+│       ├── store.js             # Dual-mode state store (MySQL when signed in, localStorage guest)
+│       ├── dashboard.js         # Overview controller
+│       ├── workouts.js          # Timer, Web Audio cues, routines & custom workouts controller
+│       ├── nutrition.js         # Smart food calculator, meal diary CRUD & custom foods
+│       ├── analytics.js         # Real SVG trend charts, heatmap & weight history
+│       ├── settings.js          # Profile/goals/preferences, JSON export & localStorage migration
+│       ├── notifications.js     # Bell dropdown & quick hydration action
+│       ├── liquid-scrollbar.js  # Canvas liquid scrollbar animation
+│       └── pwa.js               # PWA install & connectivity banners
+│
+├── backend/
+│   ├── config/database.js       # MySQL2 connection pool & health check
+│   ├── controllers/             # Auth, activity, workouts, nutrition, analytics, settings, migration
+│   ├── middleware/              # requireAuth & centralized MySQL-aware errorHandler
+│   ├── models/                  # Parameterized SQL queries strictly scoped by user_id
+│   ├── routes/                  # Express routers mounted under /api/*
+│   ├── utils/dateUtils.js       # YYYY-MM-DD validation & calendar helpers
+│   └── server.js                # Express entry point (serves frontend/ & REST API)
+│
+├── database/
+│   └── schema.sql               # Normalized 13-table MySQL 8.0 schema for MySQL Workbench
+│
+├── .env.example                 # Safe environment variable template
+├── .gitignore                   # Excludes .env, node_modules/, credentials & logs
+├── package.json
+└── README.md
 ```
 
 ---
 
-## 💻 How to Run
+## ✅ Prerequisites
 
-1. Open this folder in **VS Code**.
-2. Right-click `index.html` and choose **"Open with Live Server"** or **"Live Preview: Show Preview"**.
-3. Or simply double-click `index.html` to run directly in any web browser.
+- **Node.js** 18+ (tested on Node `v24.21.0`) and **npm**
+- **MySQL Server 8.0** running locally (e.g. `MySQL80` Windows service)
+- **MySQL Workbench 8.0** (recommended for importing and viewing the database)
+
+---
+
+## 🗄️ MySQL Database Setup
+
+1. Ensure **MySQL Server 8.0** is running (`services.msc` → `MySQL80` → **Start**).
+2. Open **MySQL Workbench 8.0** and connect to your local instance.
+3. Go to **File → Open SQL Script...** and select `database/schema.sql`.
+4. Click the **⚡ Execute** button to create the `pulse_fitness_hub` database and all 13 tables:
+   - `users`, `user_profiles`, `user_settings`, `fitness_goals`
+   - `daily_activity`, `water_logs`
+   - `workout_sessions`, `custom_workouts`, `workout_exercises`
+   - `custom_foods`, `nutrition_entries`
+   - `weight_history`, `sessions`
+
+---
+
+## ⚙️ Environment Configuration
+
+1. Copy the template file:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+2. Generate a strong random `SESSION_SECRET`:
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+   ```
+3. Open `.env` and fill in your local values (never commit `.env`):
+   ```env
+   NODE_ENV=development
+   PORT=3000
+
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_USER=root
+   DB_PASSWORD=your_mysql_password
+   DB_NAME=pulse_fitness_hub
+   DB_CONNECTION_LIMIT=10
+   DB_SSL=false
+
+   SESSION_SECRET=paste_generated_hex_secret_here
+   SESSION_NAME=pulse.sid
+   SESSION_MAX_AGE_MS=604800000
+   ```
+   > **Note:** On localhost without TLS, `backend/config/database.js` automatically enables `allowPublicKeyRetrieval: true` for MySQL 8 `caching_sha2_password`. In production over a network, set `DB_SSL=true`.
+
+---
+
+## 📦 Installation & Running Locally
+
+```powershell
+# 1. Install backend dependencies
+npm install
+
+# 2. Verify live MySQL connection
+npm run test:db
+
+# 3. Start the server (serves frontend + API on http://127.0.0.1:3000)
+npm start
+
+# Optional: Development mode with auto-restart
+npm run dev
+```
+
+Open **http://127.0.0.1:3000** in your browser (and check **http://127.0.0.1:3000/api/health** for live server & database status).
+
+> **Important:** Always access the app via `http://127.0.0.1:3000` (not Live Server port `5500`) so the frontend and REST API share the same origin and HTTP-only session cookies work properly.
+
+---
+
+## 🔐 Authentication & Data Privacy
+
+- New accounts are created with `POST /api/auth/register`, which atomically inserts into `users`, `user_profiles`, `user_settings`, and `fitness_goals`.
+- Passwords must be 8–72 characters and are hashed with **bcrypt** (`$2b$12$...`).
+- Login regenerates the session ID to prevent session fixation; invalid credentials return a generic `401` error to prevent account enumeration.
+- All user data endpoints require `requireAuth` and filter strictly by `req.session.userId`.
+- Legacy client-side `localStorage` data (`pulse_fitness_data_v1` and `pulse_custom_foods_v1`) is **never deleted automatically**. After signing in, open **Settings → Account → Import Local Data to MySQL** to confirm a safe, duplicate-resistant migration.
+
+---
+
+## 🔌 REST API Overview
+
+### Health
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/health` | No | Server & live MySQL connectivity status |
+
+### Authentication & Migration
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/register` | No | Create account (rate-limited, bcrypt) |
+| `POST` | `/api/auth/login` | No | Sign in & issue HTTP-only session cookie |
+| `POST` | `/api/auth/logout` | No | Destroy session & clear cookie |
+| `GET` | `/api/auth/me` | Yes | Return current user, profile, settings & goals |
+| `POST` | `/api/auth/migrate-local` | Yes | Safe confirmed `localStorage` → MySQL import (deduplicated) |
+
+### Dashboard & Daily Activity
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/activity/today` | Yes | Today's activity, timeline, goals & insights |
+| `GET` | `/api/activity?date=YYYY-MM-DD` | Yes | Activity snapshot for any specific date |
+| `GET` | `/api/activity/timeline?date=YYYY-MM-DD` | Yes | Real timeline events for a date |
+| `GET` | `/api/activity/comparison?period=7d\|30d` | Yes | Period-over-period averages & deltas |
+| `GET` | `/api/activity/insights?date=YYYY-MM-DD` | Yes | Rule-based personalized insights |
+| `POST` | `/api/activity/water` | Yes | Log water intake (ml) |
+| `POST` | `/api/activity/steps` | Yes | Log steps (+ estimated kcal burned) |
+| `POST` | `/api/activity/quick-workout` | Yes | Quick-log workout & update daily streak |
+
+### Workouts & Custom Templates
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/workouts?date=&from=&to=&limit=` | Yes | List workout sessions (+ exercises) |
+| `POST` | `/api/workouts` | Yes | Save completed workout & update streak |
+| `DELETE` | `/api/workouts/:id` | Yes | Delete session & reverse daily rollup |
+| `GET` | `/api/workouts/custom` | Yes | List custom workout templates |
+| `POST` | `/api/workouts/custom` | Yes | Create custom workout (+ exercises) |
+| `PUT` | `/api/workouts/custom/:id` | Yes | Update custom workout (+ exercises) |
+| `DELETE` | `/api/workouts/custom/:id` | Yes | Delete custom workout template |
+
+### Nutrition & Custom Foods
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/meals?date=YYYY-MM-DD` | Yes | List meals & SQL-calculated macro totals |
+| `GET` | `/api/meals/history?days=7` | Yes | Daily nutrition totals over recent days |
+| `POST` | `/api/meals` | Yes | Add meal entry |
+| `PUT` | `/api/meals/:id` | Yes | Edit meal entry |
+| `DELETE` | `/api/meals/:id` | Yes | Delete meal entry |
+| `GET` | `/api/foods/custom` | Yes | List user-saved custom foods |
+| `POST` | `/api/foods/custom` | Yes | Save/update custom food |
+| `DELETE` | `/api/foods/custom/:id` | Yes | Delete custom food |
+
+### Analytics & Weight History
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/analytics/summary?period=7d\|30d` | Yes | KPI averages, active hours, sessions & consistency |
+| `GET` | `/api/analytics/trends?metric=calories\|steps\|water\|nutrition&period=7d\|30d` | Yes | Daily chart series + goal target |
+| `GET` | `/api/analytics/heatmap?days=28` | Yes | Real 28-day workout intensity grid |
+| `GET` | `/api/analytics/weight` | Yes | Weight history + delta summary |
+| `POST` | `/api/analytics/weight` | Yes | Log/update daily weight (kg) |
+| `DELETE` | `/api/analytics/weight/:id` | Yes | Delete weight entry |
+
+### Settings & Export
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/settings` | Yes | Read profile, goals & app preferences |
+| `PUT` | `/api/settings/profile` | Yes | Update display name, age, height & gender |
+| `PUT` | `/api/settings/goals` | Yes | Update daily & macro fitness targets |
+| `PUT` | `/api/settings/preferences` | Yes | Update accent theme, units & reminders |
+| `GET` | `/api/settings/export` | Yes | Download full user backup JSON (no credentials) |

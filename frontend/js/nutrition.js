@@ -88,40 +88,97 @@ function saveCustomFood(food) {
 }
 
 function getAllFoods() {
+  const remoteFoods = window.pulseStore && typeof pulseStore.getRemoteCustomFoods === 'function'
+    ? pulseStore.getRemoteCustomFoods()
+    : null;
+  if (Array.isArray(remoteFoods)) {
+    return [...remoteFoods, ...FOOD_DATABASE];
+  }
   return [...getCustomFoods(), ...FOOD_DATABASE];
 }
 
-// Current active food for dynamic scaling
+// Current active food for dynamic scaling & selected diary date
 let currentSelectedFood = null;
+let selectedNutritionDate = '';
 
 document.addEventListener('DOMContentLoaded', () => {
+  selectedNutritionDate = pulseStore.getTodayDateString();
+  setupNutritionDatePicker();
   renderNutritionView();
   setupMealForm();
   setupPresetQuickFill();
   setupSmartFoodCalculator();
+
+  window.addEventListener('pulse:data-updated', () => {
+    renderNutritionView();
+  });
 });
+
+function setupNutritionDatePicker() {
+  const picker = document.getElementById('nutritionDatePicker');
+  if (!picker) return;
+  const todayStr = pulseStore.getTodayDateString();
+  picker.value = selectedNutritionDate;
+  picker.max = todayStr;
+  picker.addEventListener('change', async (e) => {
+    if (!e.target.value) return;
+    selectedNutritionDate = e.target.value;
+    updateDiaryHeading();
+    if (pulseStore.isRemoteActive && pulseStore.isRemoteActive()) {
+      await pulseStore.fetchMealsForDate(selectedNutritionDate);
+    }
+    renderNutritionView();
+  });
+}
+
+function updateDiaryHeading() {
+  const heading = document.getElementById('diaryHeadingText');
+  if (!heading) return;
+  const todayStr = pulseStore.getTodayDateString();
+  heading.textContent = selectedNutritionDate === todayStr
+    ? "Today's Food Diary"
+    : `Food Diary (${selectedNutritionDate})`;
+}
 
 function renderNutritionView() {
   const data = pulseStore.getData();
-  const meals = data.meals || [];
+  const goals = data.goals || {};
+  const meals = (typeof pulseStore.getMealsForDate === 'function')
+    ? pulseStore.getMealsForDate(selectedNutritionDate)
+    : (data.meals || []);
 
-  // Calculate totals
+  // Calculate totals strictly from saved food entries
   let totalCal = 0;
   let totalProtein = 0;
   let totalCarbs = 0;
   let totalFat = 0;
 
   meals.forEach(m => {
-    totalCal += m.calories || 0;
-    totalProtein += m.protein || 0;
-    totalCarbs += m.carbs || 0;
-    totalFat += m.fat || 0;
+    totalCal += Number(m.calories) || 0;
+    totalProtein += Number(m.protein) || 0;
+    totalCarbs += Number(m.carbs) || 0;
+    totalFat += Number(m.fat) || 0;
   });
 
-  // Target macros (based on typical 2,200 kcal split: 150g P, 220g C, 65g F)
-  const targetP = 150;
-  const targetC = 220;
-  const targetF = 65;
+  totalCal = Math.round(totalCal);
+  totalProtein = Math.round(totalProtein * 10) / 10;
+  totalCarbs = Math.round(totalCarbs * 10) / 10;
+  totalFat = Math.round(totalFat * 10) / 10;
+
+  // Target macros from MySQL fitness_goals (or defaults in guest mode)
+  const targetCal = Number(goals.caloriesIntake || goals.calories) || 2200;
+  const targetP = Number(goals.protein) || 150;
+  const targetC = Number(goals.carbs) || 220;
+  const targetF = Number(goals.fat) || 65;
+
+  const targetCalEl = document.getElementById('targetCaloriesText');
+  const targetPEl = document.getElementById('targetProteinText');
+  const targetCEl = document.getElementById('targetCarbsText');
+  const targetFEl = document.getElementById('targetFatText');
+  if (targetCalEl) targetCalEl.textContent = targetCal.toLocaleString();
+  if (targetPEl) targetPEl.textContent = targetP;
+  if (targetCEl) targetCEl.textContent = targetC;
+  if (targetFEl) targetFEl.textContent = targetF;
 
   document.getElementById('totalConsumedCalories').textContent = totalCal.toLocaleString();
   document.getElementById('totalProtein').textContent = totalProtein;
@@ -132,13 +189,15 @@ function renderNutritionView() {
   document.getElementById('barCarbs').style.width = `${Math.min(100, Math.round((totalCarbs / targetC) * 100))}%`;
   document.getElementById('barFat').style.width = `${Math.min(100, Math.round((totalFat / targetF) * 100))}%`;
 
+  updateDiaryHeading();
   renderGroupedDiary(meals);
 }
 
 function renderGroupedDiary(meals) {
   const container = document.getElementById('mealDiaryContainer');
+  if (!container) return;
   if (meals.length === 0) {
-    container.innerHTML = '<p style="color: var(--text-subtle); padding: 16px 0;">No meals logged yet today.</p>';
+    container.innerHTML = '<p style="color: var(--text-subtle); padding: 16px 0;">No meals logged yet for this date.</p>';
     return;
   }
 
@@ -148,7 +207,7 @@ function renderGroupedDiary(meals) {
   categories.forEach(cat => {
     const categoryMeals = meals.filter(m => m.type === cat);
     if (categoryMeals.length > 0) {
-      const catCalories = categoryMeals.reduce((acc, cur) => acc + cur.calories, 0);
+      const catCalories = Math.round(categoryMeals.reduce((acc, cur) => acc + (Number(cur.calories) || 0), 0));
       let catIcon = '🥐';
       if (cat === 'Lunch') catIcon = '🥗';
       if (cat === 'Dinner') catIcon = '🍲';
@@ -163,22 +222,26 @@ function renderGroupedDiary(meals) {
             </span>
           </div>
           <div class="activity-list">
-            ${categoryMeals.map(m => `
+            ${categoryMeals.map(m => {
+              const servingLabel = m.servingQty ? `${m.servingQty} ${escapeHtml(m.servingUnit || 'serving')} • ` : '';
+              return `
               <div class="activity-item">
                 <div class="activity-meta">
                   <div>
-                    <div class="activity-title">${m.name}</div>
+                    <div class="activity-title">${escapeHtml(m.name)}</div>
                     <div class="activity-time">
-                      ${m.time} • P: ${m.protein}g | C: ${m.carbs}g | F: ${m.fat}g
+                      ${servingLabel}${escapeHtml(m.time || '')} • P: ${Number(m.protein) || 0}g | C: ${Number(m.carbs) || 0}g | F: ${Number(m.fat) || 0}g
                     </div>
                   </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 12px;">
-                  <span class="activity-stat" style="color: #f59e0b;">${m.calories} kcal</span>
-                  <button class="delete-meal-btn" onclick="deleteMealItem(${m.id})" title="Remove item">✕</button>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span class="activity-stat" style="color: #f59e0b;">${Number(m.calories) || 0} kcal</span>
+                  <button type="button" class="delete-meal-btn" style="color:#38bdf8;" onclick="startEditMealItem(${JSON.stringify(String(m.id))})" title="Edit item">✎</button>
+                  <button type="button" class="delete-meal-btn" onclick="deleteMealItem(${JSON.stringify(String(m.id))})" title="Remove item">✕</button>
                 </div>
               </div>
-            `).join('')}
+            `;
+            }).join('')}
           </div>
         </div>
       `;
@@ -188,10 +251,52 @@ function renderGroupedDiary(meals) {
   container.innerHTML = html;
 }
 
-window.deleteMealItem = function(id) {
-  pulseStore.deleteMeal(id);
-  renderNutritionView();
-  showToast('Meal item removed');
+window.startEditMealItem = function(id) {
+  const meals = pulseStore.getMealsForDate(selectedNutritionDate) || [];
+  const meal = meals.find(m => String(m.id) === String(id));
+  if (!meal) return;
+
+  document.getElementById('editingMealId').value = String(meal.id);
+  document.getElementById('mealNameInput').value = meal.name || '';
+  document.getElementById('mealTypeSelect').value = meal.type || 'Breakfast';
+  document.getElementById('mealPortionQty').value = meal.servingQty || 1;
+  const unitSel = document.getElementById('mealPortionUnit');
+  if ([...unitSel.options].some(o => o.value === meal.servingUnit)) {
+    unitSel.value = meal.servingUnit;
+  }
+  document.getElementById('mealCalInput').value = meal.calories ?? 0;
+  document.getElementById('mealProteinInput').value = meal.protein ?? 0;
+  document.getElementById('mealCarbsInput').value = meal.carbs ?? 0;
+  document.getElementById('mealFatInput').value = meal.fat ?? 0;
+
+  const submitBtn = document.getElementById('mealSubmitBtn');
+  const cancelBtn = document.getElementById('cancelEditMealBtn');
+  if (submitBtn) submitBtn.textContent = 'Save Changes';
+  if (cancelBtn) cancelBtn.style.display = 'inline-flex';
+  currentSelectedFood = null;
+  document.getElementById('mealNameInput').focus();
+};
+
+function clearMealEditMode() {
+  const editInput = document.getElementById('editingMealId');
+  const submitBtn = document.getElementById('mealSubmitBtn');
+  const cancelBtn = document.getElementById('cancelEditMealBtn');
+  if (editInput) editInput.value = '';
+  if (submitBtn) submitBtn.textContent = 'Add to Daily Log';
+  if (cancelBtn) cancelBtn.style.display = 'none';
+}
+
+window.deleteMealItem = async function(id) {
+  try {
+    await pulseStore.deleteMeal(id, selectedNutritionDate);
+    if (document.getElementById('editingMealId')?.value === String(id)) {
+      clearMealEditMode();
+    }
+    renderNutritionView();
+    showToast('Meal item removed');
+  } catch (err) {
+    showToast(err.message || 'Could not remove meal item.');
+  }
 };
 
 /* ==========================================================================
@@ -340,8 +445,22 @@ function setupSmartFoodCalculator() {
 
 function setupMealForm() {
   const form = document.getElementById('addMealForm');
-  form.addEventListener('submit', (e) => {
+  const cancelBtn = document.getElementById('cancelEditMealBtn');
+
+  if (cancelBtn) {
+    cancelBtn.addEventListener('click', () => {
+      form.reset();
+      document.getElementById('mealPortionQty').value = '100';
+      document.getElementById('mealPortionUnit').value = 'g';
+      document.getElementById('autoCalcPill').style.display = 'none';
+      currentSelectedFood = null;
+      clearMealEditMode();
+    });
+  }
+
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const editingId = document.getElementById('editingMealId')?.value || '';
     const name = document.getElementById('mealNameInput').value.trim();
     const type = document.getElementById('mealTypeSelect').value;
     const calories = document.getElementById('mealCalInput').value;
@@ -353,32 +472,59 @@ function setupMealForm() {
     const unit = document.getElementById('mealPortionUnit').value || 'g';
     const rememberCheck = document.getElementById('saveCustomFoodCheck');
 
-    // If user asked to remember unlisted food or it's a new custom food
-    if (rememberCheck && rememberCheck.checked) {
-      saveCustomFood({
+    try {
+      // If user asked to remember unlisted food or it's a new custom food
+      if (rememberCheck && rememberCheck.checked) {
+        const foodPayload = {
+          name,
+          baseQty: qty,
+          unit,
+          calories: parseFloat(calories) || 0,
+          protein: parseFloat(protein) || 0,
+          carbs: parseFloat(carbs) || 0,
+          fat: parseFloat(fat) || 0
+        };
+        if (pulseStore.isRemoteActive && pulseStore.isRemoteActive()) {
+          await pulseStore.saveCustomFoodRemote(foodPayload);
+        } else {
+          saveCustomFood(foodPayload);
+        }
+        rememberCheck.checked = false;
+        showToast(`Saved "${name}" to your custom foods! 💾`);
+      }
+
+      const payload = {
         name,
-        baseQty: qty,
-        unit,
-        calories: parseInt(calories, 10) || 0,
-        protein: parseInt(protein, 10) || 0,
-        carbs: parseInt(carbs, 10) || 0,
-        fat: parseInt(fat, 10) || 0
-      });
-      rememberCheck.checked = false;
-      showToast(`Saved "${name}" to your custom foods! 💾`);
+        type,
+        date: selectedNutritionDate,
+        servingQty: qty,
+        servingUnit: unit,
+        calories,
+        protein,
+        carbs,
+        fat
+      };
+
+      if (editingId) {
+        await pulseStore.updateMeal(editingId, payload);
+        showToast(`Updated ${name}!`);
+      } else {
+        await pulseStore.addMeal(payload);
+        showToast(`Added ${name} to ${type}!`);
+      }
+
+      clearMealEditMode();
+      renderNutritionView();
+      form.reset();
+
+      // Reset default portion & pills
+      document.getElementById('mealPortionQty').value = '100';
+      document.getElementById('mealPortionUnit').value = 'g';
+      document.getElementById('autoCalcPill').style.display = 'none';
+      currentSelectedFood = null;
+    } catch (err) {
+      showToast(err.message || 'Could not save meal entry. Please try again.');
     }
-
-    pulseStore.addMeal({ name, type, calories, protein, carbs, fat });
-    renderNutritionView();
-    form.reset();
-
-    // Reset default portion & pills
-    document.getElementById('mealPortionQty').value = '100';
-    document.getElementById('mealPortionUnit').value = 'g';
-    document.getElementById('autoCalcPill').style.display = 'none';
-    currentSelectedFood = null;
-
-    showToast(`Added ${name} to ${type}!`);
   });
 }
 

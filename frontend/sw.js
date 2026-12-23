@@ -1,5 +1,5 @@
 // Pulse Fitness & Wellness Hub - Service Worker
-const CACHE_NAME = 'pulse-fitness-v33';
+const CACHE_NAME = 'pulse-fitness-v35';
 
 const STATIC_ASSETS = [
   './',
@@ -9,9 +9,8 @@ const STATIC_ASSETS = [
   './analytics.html',
   './settings.html',
   './css/style.css',
-  './js/firebase-config.js',
-  './js/auth.js',
   './js/api.js',
+  './js/auth.js',
   './js/store.js',
   './js/liquid-scrollbar.js',
   './js/dashboard.js',
@@ -81,6 +80,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
+
+  // Never cache backend API responses
+  if (url.pathname.startsWith('/api/')) return;
 
   // For navigation (HTML page changes), use Network-First with Cache fallback
   if (req.mode === 'navigate') {

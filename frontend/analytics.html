@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-  <title>Pulse | Settings & Preferences</title>
+  <title>Pulse | Analytics & Trends</title>
   
   <!-- Mobile & PWA Meta Tags -->
   <meta name="theme-color" content="#050811">
@@ -21,41 +21,192 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=4.1">
   <style>
-    /* Theme color picker pills */
-    .color-swatches {
-      display: flex;
-      gap: 12px;
-      margin-top: 10px;
+    /* Analytics & Modern Neon Chart Specific Styles */
+    .chart-container-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-lg);
+      padding: 30px;
+      margin-bottom: 30px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
     }
-    .color-swatch-btn {
-      width: 44px;
-      height: 44px;
-      border-radius: var(--radius-md);
-      border: 2px solid transparent;
-      cursor: pointer;
+    .chart-header {
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      justify-content: center;
-      transition: all 0.2s ease;
-      color: #fff;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 14px;
     }
-    .color-swatch-btn:hover {
-      transform: scale(1.1);
+    .chart-toggle-group {
+      display: flex;
+      background: rgba(15, 23, 42, 0.8);
+      padding: 4px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      gap: 4px;
     }
-    .color-swatch-btn.active {
-      border-color: #ffffff !important;
-      box-shadow: 0 0 20px currentColor, inset 0 0 6px rgba(255, 255, 255, 0.4) !important;
-      transform: scale(1.08) !important;
+    .chart-toggle-btn {
+      padding: 7px 18px;
+      border-radius: var(--radius-pill);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.25s ease;
     }
-    .swatch-emerald { background: #10b981; color: #10b981; }
-    .swatch-cyan { background: #06b6d4; color: #06b6d4; }
-    .swatch-purple { background: #8b5cf6; color: #8b5cf6; }
-    .swatch-rose { background: #f43f5e; color: #f43f5e; }
+    .chart-toggle-btn.active[data-metric="calories"] {
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.25), rgba(244, 63, 94, 0.1));
+      color: #fb7185;
+      border-color: rgba(244, 63, 94, 0.45);
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.3);
+    }
+    .chart-toggle-btn.active[data-metric="steps"] {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(245, 158, 11, 0.1));
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.45);
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.3);
+    }
+    .chart-toggle-btn.active[data-metric="water"] {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(6, 182, 212, 0.1));
+      color: #38bdf8;
+      border-color: rgba(6, 182, 212, 0.45);
+      box-shadow: 0 0 14px rgba(6, 182, 212, 0.3);
+    }
+    .chart-toggle-btn:hover:not(.active) {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .chart-svg-wrap {
+      width: 100%;
+      height: 290px;
+      position: relative;
+    }
 
-    .danger-zone {
-      border: 1px solid rgba(244, 63, 94, 0.3);
-      background: rgba(244, 63, 94, 0.05);
+    /* Bar Animations & Hover Effects */
+    .bar-col-group {
+      cursor: pointer;
     }
+    .bar-rect-fg {
+      transform-origin: bottom;
+      animation: barRiseAnim 0.75s cubic-bezier(0.34, 1.3, 0.64, 1) both;
+      transition: y 0.5s cubic-bezier(0.16, 1, 0.3, 1), height 0.5s cubic-bezier(0.16, 1, 0.3, 1), filter 0.25s ease;
+    }
+    .bar-col-group:hover .bar-rect-fg {
+      filter: brightness(1.22) drop-shadow(0 0 14px var(--metric-glow-color, #f43f5e));
+    }
+    .bar-val-badge {
+      transition: all 0.25s ease;
+    }
+    .bar-col-group:hover .bar-val-badge {
+      fill: rgba(255, 255, 255, 0.18) !important;
+      stroke: var(--metric-glow-color, #f43f5e) !important;
+    }
+    .bar-val-text {
+      transition: fill 0.2s ease, font-weight 0.2s ease;
+    }
+    .bar-col-group:hover .bar-val-text {
+      fill: #ffffff !important;
+      font-weight: 700 !important;
+    }
+    .bar-day-text {
+      transition: fill 0.2s ease;
+    }
+    .bar-col-group:hover .bar-day-text {
+      fill: #ffffff !important;
+    }
+
+    @keyframes barRiseAnim {
+      from {
+        transform: scaleY(0);
+        opacity: 0.3;
+      }
+      to {
+        transform: scaleY(1);
+        opacity: 1;
+      }
+    }
+
+    /* Modern Glassmorphic Tooltip */
+    .chart-glass-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 9px 15px;
+      font-size: 0.8rem;
+      color: #ffffff;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.7), 0 0 20px rgba(168, 85, 247, 0.2);
+      opacity: 0;
+      transform: translate(-50%, -100%) translateY(-6px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+      white-space: nowrap;
+    }
+    .chart-glass-tooltip.show {
+      opacity: 1;
+      transform: translate(-50%, -100%) translateY(-14px);
+    }
+    .tooltip-day {
+      font-size: 0.72rem;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 3px;
+      font-weight: 700;
+    }
+    .tooltip-value {
+      font-size: 1rem;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: #ffffff;
+    }
+    .tooltip-target {
+      font-size: 0.72rem;
+      color: #34d399;
+      margin-top: 3px;
+      font-weight: 600;
+    }
+
+    /* Heatmap Grid */
+    .heatmap-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      margin-bottom: 40px;
+    }
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(28, 1fr);
+      gap: 6px;
+      margin-top: 18px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
+    .heat-cell {
+      aspect-ratio: 1;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    .heat-cell:hover {
+      transform: scale(1.2);
+    }
+    .heat-lvl-1 { background: rgba(16, 185, 129, 0.2); }
+    .heat-lvl-2 { background: rgba(16, 185, 129, 0.45); }
+    .heat-lvl-3 { background: rgba(16, 185, 129, 0.75); }
+    .heat-lvl-4 { background: #10b981; box-shadow: 0 0 10px rgba(16, 185, 129, 0.5); }
   </style>
 </head>
 <body>
@@ -105,13 +256,13 @@
             </span>
             <span class="sidebar-item-label">Nutrition</span>
           </a>
-          <a href="analytics.html" class="sidebar-item">
+          <a href="analytics.html" class="sidebar-item active">
             <span class="sidebar-item-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
             </span>
             <span class="sidebar-item-label">Analytics</span>
           </a>
-          <a href="settings.html" class="sidebar-item active">
+          <a href="settings.html" class="sidebar-item">
             <span class="sidebar-item-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
             </span>
@@ -224,7 +375,7 @@
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input type="text" class="top-search-input" placeholder="Search settings, preferences, goals...">
+          <input type="text" class="top-search-input" placeholder="Search analytics, trends, weekly...">
         </div>
 
         <div class="top-actions-strip">
@@ -269,138 +420,101 @@
       </header>
     <div class="page-header">
       <div class="page-title">
-        <h1>Settings & Preferences</h1>
-        <p>Customize your profile, configure daily health goals, and switch themes.</p>
+        <h1>Performance Analytics & Trends</h1>
+        <p>Review 7-day progress patterns, step velocity, and historical consistency.</p>
       </div>
     </div>
 
-    <div class="dashboard-grid">
-      <!-- Left Column: Goals & Profile -->
-      <div class="card" style="grid-column: span 7;">
-        <div class="card-header">
-          <div class="card-title">
-            <div class="card-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">🎯</div>
-            Daily Targets & Goals
-          </div>
-        </div>
-
-        <form id="goalsForm">
-          <div class="form-group">
-            <label class="form-label">Profile Name</label>
-            <input type="text" id="settingProfileName" class="form-input" required>
-          </div>
-
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
-            <div class="form-group">
-              <label class="form-label">Daily Calories Goal (kcal)</label>
-              <input type="number" id="settingCalGoal" class="form-input" min="500" max="10000" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Daily Water Goal (ml)</label>
-              <input type="number" id="settingWaterGoal" class="form-input" min="500" max="10000" required>
-            </div>
-          </div>
-
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
-            <div class="form-group">
-              <label class="form-label">Daily Step Goal (steps)</label>
-              <input type="number" id="settingStepGoal" class="form-input" min="1000" max="50000" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Active Exercise Time (mins)</label>
-              <input type="number" id="settingMinsGoal" class="form-input" min="10" max="300" required>
-            </div>
-          </div>
-
-          <button type="submit" class="btn btn-primary" style="margin-top: 8px;">
-            Save Goal Preferences
-          </button>
-        </form>
+    <!-- 4 High-Level Summary Stats Cards -->
+    <div class="dashboard-grid" style="margin-bottom: 24px;">
+      <div class="metric-card" style="grid-column: span 3;">
+        <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted);">AVG DAILY BURN</span>
+        <div style="font-size: 1.8rem; font-weight: 800; font-family: var(--font-mono); margin: 6px 0; color: #f43f5e;"><span id="statAvgBurn">0</span> <span style="font-size: 0.85rem; color: var(--text-subtle);">kcal</span></div>
+        <div id="statAvgBurnSub" style="font-size: 0.75rem; color: var(--text-subtle);">No records yet</div>
       </div>
-
-      <!-- Right Column: Theme & Data Management -->
-      <div style="grid-column: span 5; display: flex; flex-direction: column; gap: 20px;">
-        <!-- Accent Theme Picker -->
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">
-              <div class="card-icon" style="background: rgba(139, 92, 246, 0.15); color: #8b5cf6;">🎨</div>
-              Accent Theme
-            </div>
-          </div>
-          <p style="font-size: 0.82rem; color: var(--text-muted);">Choose your personal dashboard glow and accent palette.</p>
-          
-          <div class="color-swatches">
-            <button class="color-swatch-btn swatch-emerald active" data-color="emerald" title="Emerald Green">✓</button>
-            <button class="color-swatch-btn swatch-cyan" data-color="cyan" title="Cyan Sky"></button>
-            <button class="color-swatch-btn swatch-purple" data-color="purple" title="Royal Purple"></button>
-            <button class="color-swatch-btn swatch-rose" data-color="rose" title="Rose Neon"></button>
-          </div>
-        </div>
-
-        <!-- Account & Cloud Authentication Card -->
-        <div class="card" style="border-color: rgba(59, 130, 246, 0.3); background: radial-gradient(circle at top right, rgba(59, 130, 246, 0.08), transparent 70%), var(--bg-card);">
-          <div class="card-header">
-            <div class="card-title" style="color: #60a5fa;">
-              <span style="font-size: 1.2rem;">👤</span> Account & Cloud Sync
-            </div>
-            <span id="accountStatusBadge" class="badge" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3);">Guest Mode</span>
-          </div>
-          <div id="accountInfoContainer">
-            <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 14px;">
-              Sign in with your Pulse account or Google to backup your fitness rings, workouts, and macro logs safely to Cloud Firestore.
-            </p>
-            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-              <button type="button" class="btn btn-primary btn-sm" onclick="window.PulseAuth && window.PulseAuth.showModal('login')">
-                🔐 Sign In / Create Account
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Mobile App & Offline PWA Card -->
-        <div class="card" style="border-color: rgba(6, 182, 212, 0.3); background: radial-gradient(circle at top right, rgba(6, 182, 212, 0.08), transparent 70%), var(--bg-card);">
-          <div class="card-header">
-            <div class="card-title" style="color: #38bdf8;">
-              <span style="font-size: 1.2rem;">📱</span> Mobile Web App (PWA)
-            </div>
-            <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3);">Offline Ready</span>
-          </div>
-          <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 14px;">
-            Install Pulse directly on your iOS or Android home screen for full-screen performance, instant startup, and offline caching.
-          </p>
-          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="window.pulseInstallPWA()">
-              ⚡ Install Pulse App
-            </button>
-            <span style="font-size: 0.78rem; color: #94a3b8;">Standalone mode supported</span>
-          </div>
-        </div>
-
-        <!-- Data Backup & Reset -->
-        <div class="card danger-zone">
-          <div class="card-header">
-            <div class="card-title" style="color: #f43f5e;">
-              <span>⚠️</span> Data Management
-            </div>
-          </div>
-          <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 16px;">
-            Export a copy of your logs or reset everything back to the original demo dataset.
-          </p>
-
-          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button id="exportJsonBtn" class="btn btn-secondary btn-sm">
-              ⬇️ Export Backup (JSON)
-            </button>
-            <button id="resetDataBtn" class="btn btn-sm" style="background: rgba(244, 63, 94, 0.2); color: #f43f5e; border: 1px solid rgba(244, 63, 94, 0.4);">
-              Reset All Data
-            </button>
-          </div>
-        </div>
+      <div class="metric-card" style="grid-column: span 3;">
+        <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted);">AVG DAILY STEPS</span>
+        <div style="font-size: 1.8rem; font-weight: 800; font-family: var(--font-mono); margin: 6px 0; color: #f59e0b;"><span id="statAvgSteps">0</span> <span style="font-size: 0.85rem; color: var(--text-subtle);">steps</span></div>
+        <div id="statAvgStepsSub" style="font-size: 0.75rem; color: var(--text-subtle);">No records yet</div>
+      </div>
+      <div class="metric-card" style="grid-column: span 3;">
+        <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted);">TOTAL ACTIVE TIME</span>
+        <div style="font-size: 1.8rem; font-weight: 800; font-family: var(--font-mono); margin: 6px 0; color: #10b981;"><span id="statActiveHours">0</span> <span style="font-size: 0.85rem; color: var(--text-subtle);">hrs</span></div>
+        <div id="statActiveHoursSub" style="font-size: 0.75rem; color: var(--text-subtle);">0 sessions</div>
+      </div>
+      <div class="metric-card" style="grid-column: span 3;">
+        <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted);">CONSISTENCY SCORE</span>
+        <div style="font-size: 1.8rem; font-weight: 800; font-family: var(--font-mono); margin: 6px 0; color: #06b6d4;"><span id="statConsistency">0</span>%</div>
+        <div id="analyticsStreakSubtext" style="font-size: 0.75rem; color: #06b6d4;">Current 0-day streak 🔥</div>
       </div>
     </div>
-    </main>
-  </div>
+
+    <!-- Interactive Weekly / Monthly Chart Card -->
+    <div class="chart-container-card">
+      <div class="chart-header" style="flex-wrap: wrap; gap: 12px;">
+        <div>
+          <h2 style="font-size: 1.15rem; font-weight: 700;" id="chartTitle">Weekly Active Calories Burned (kcal)</h2>
+          <span style="font-size: 0.82rem; color: var(--text-muted);" id="chartSubtitle">Hover on bars to inspect daily values</span>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+          <div class="chart-toggle-group">
+            <button class="chart-period-btn chart-toggle-btn active" data-period="7d" type="button">7D</button>
+            <button class="chart-period-btn chart-toggle-btn" data-period="30d" type="button">30D</button>
+          </div>
+          <div class="chart-toggle-group">
+            <button class="chart-metric-btn chart-toggle-btn active" data-metric="calories" type="button">Calories</button>
+            <button class="chart-metric-btn chart-toggle-btn" data-metric="steps" type="button">Steps</button>
+            <button class="chart-metric-btn chart-toggle-btn" data-metric="water" type="button">Hydration</button>
+            <button class="chart-metric-btn chart-toggle-btn" data-metric="nutrition" type="button">Nutrition</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-svg-wrap">
+        <svg id="weeklyChartSvg" width="100%" height="100%" viewBox="0 0 740 280">
+          <!-- Dynamically generated via analytics.js -->
+        </svg>
+        <div id="chartTooltip" class="chart-glass-tooltip"></div>
+      </div>
+    </div>
+
+    <!-- Monthly Consistency Heatmap Card -->
+    <div class="heatmap-card">
+      <div class="card-header">
+        <div class="card-title">
+          <div class="card-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">📅</div>
+          Monthly Workout Intensity Heatmap
+        </div>
+        <span style="font-size: 0.78rem; color: var(--text-subtle);">Past 28 Days</span>
+      </div>
+      <p id="heatmapSubtitle" style="font-size: 0.82rem; color: var(--text-muted);">Darker green indicates intense workouts exceeding daily movement goals.</p>
+      
+      <div class="heatmap-grid" id="heatmapGrid">
+        <!-- Rendered via analytics.js -->
+      </div>
+    </div>
+
+    <!-- Weight History Card -->
+    <div class="card" style="margin-top: 24px; margin-bottom: 50px;">
+      <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div class="card-title">
+          <div class="card-icon" style="background: rgba(6, 182, 212, 0.15); color: #06b6d4;">⚖️</div>
+          Weight History
+        </div>
+        <span id="weightSummaryBadge" style="font-size: 0.78rem; color: var(--text-muted);">No records yet</span>
+      </div>
+      <form id="weightLogForm" style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;">
+        <input type="date" id="weightDateInput" class="form-input" style="width: auto;" required>
+        <input type="number" id="weightKgInput" class="form-input" placeholder="Weight (kg)" min="20" max="400" step="0.1" style="width: 140px;" required>
+        <input type="text" id="weightNotesInput" class="form-input" placeholder="Optional note" maxlength="255" style="flex: 1; min-width: 160px;">
+        <button type="submit" class="btn btn-primary btn-sm">Log Weight</button>
+      </form>
+      <div id="weightHistoryList" class="activity-list">
+        <p style="color: var(--text-subtle); padding: 8px 0;">Sign in to track your weight history over time.</p>
+      </div>
+    </div>
+  </main>
+</div>
 
   <!-- Mobile Bottom Navigation Dock -->
   <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
@@ -416,25 +530,20 @@
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"></circle><path d="M12 4c0 3-2 4-2 4"></path><path d="M12 8v2"></path></svg>
       <span>Nutrition</span>
     </a>
-    <a href="analytics.html" class="mobile-nav-item">
+    <a href="analytics.html" class="mobile-nav-item active">
       <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
       <span>Analytics</span>
     </a>
-    <a href="settings.html" class="mobile-nav-item active">
+    <a href="settings.html" class="mobile-nav-item">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
       <span>Settings</span>
     </a>
   </nav>
 
-  <!-- Firebase Web SDK (Compat) -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-config.js"></script>
-  <script src="js/auth.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
   <script src="js/store.js"></script>
-  <script src="js/settings.js"></script>
+  <script src="js/analytics.js"></script>
   <script src="js/notifications.js"></script>
   <script src="js/liquid-scrollbar.js"></script>
   <script src="js/pwa.js"></script>
