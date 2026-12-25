@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=4.1">
+  <link rel="stylesheet" href="css/style.css?v=4.2">
   <style>
     .macro-overview-card {
       background: var(--bg-card);
@@ -433,7 +433,7 @@
     <div class="macro-overview-card">
       <div class="macro-calories-box">
         <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-subtle); text-transform: uppercase;">CALORIES IN</span>
-        <div style="font-size: 3rem; font-weight: 800; font-family: var(--font-mono); margin: 6px 0;" id="totalConsumedCalories">0</div>
+        <div class="macro-calories-value" id="totalConsumedCalories">0</div>
         <div style="font-size: 0.85rem; color: var(--text-muted);">Target: <strong id="targetCaloriesText">2,200</strong> kcal</div>
       </div>
 
@@ -476,7 +476,7 @@
     <!-- Two Column Layout: Add Meal Form & Grouped Meal Log -->
     <div class="dashboard-grid">
       <!-- Left: Add Meal Form -->
-      <div class="card" style="grid-column: span 5;">
+      <div class="card grid-span-5">
         <div class="card-header">
           <div class="card-title">
             <div class="card-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">+</div>
@@ -504,7 +504,7 @@
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div class="form-grid-2">
             <div class="form-group">
               <label class="form-label">Meal Slot</label>
               <select id="mealTypeSelect" class="form-select">
@@ -517,7 +517,7 @@
             <div class="form-group">
               <label class="form-label">Portion Size</label>
               <div style="display: flex; gap: 6px;">
-                <input type="number" id="mealPortionQty" class="form-input" value="100" min="1" step="1" style="flex: 1;" placeholder="Qty">
+                <input type="number" id="mealPortionQty" class="form-input" value="100" min="1" step="1" style="flex: 1; min-width: 0;" placeholder="Qty">
                 <select id="mealPortionUnit" class="form-select" style="width: 95px; padding: 11px 8px;">
                   <option value="g">grams (g)</option>
                   <option value="pcs">pieces</option>
@@ -528,7 +528,7 @@
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
+          <div class="form-grid-2">
             <div class="form-group">
               <label class="form-label">Calories (kcal)</label>
               <input type="number" id="mealCalInput" class="form-input" placeholder="450" required>
@@ -538,7 +538,7 @@
               <input type="number" id="mealProteinInput" class="form-input" placeholder="30">
             </div>
           </div>
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
+          <div class="form-grid-2">
             <div class="form-group">
               <label class="form-label">Carbs (g)</label>
               <input type="number" id="mealCarbsInput" class="form-input" placeholder="45">
@@ -567,7 +567,7 @@
       </div>
 
       <!-- Right: Today's Grouped Meal Diary -->
-      <div class="card" style="grid-column: span 7;">
+      <div class="card grid-span-7">
         <div class="card-header" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
           <div class="card-title">
             <div class="card-icon" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b;">📖</div>

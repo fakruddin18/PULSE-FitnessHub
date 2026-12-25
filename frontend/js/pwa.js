@@ -7,7 +7,7 @@
 
   // 0. Check protocol: PWAs and Service Workers require http:// or https:// (not file://)
   if (window.location.protocol === 'file:') {
-    console.warn('[Pulse PWA] Warning: Page loaded via file://. Service Workers and PWA install require a web server (e.g. http://127.0.0.1:5500 or localhost).');
+    console.warn('[Pulse PWA] Warning: Page loaded via file://. Service Workers and PWA install require a web server (e.g. http://127.0.0.1:3000 or HTTPS).');
     window.addEventListener('DOMContentLoaded', () => {
       showFileProtocolWarning();
     });
@@ -19,7 +19,7 @@
     bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#b91c1c;color:#fff;padding:12px 18px;font-size:0.85rem;font-weight:600;display:flex;align-items:center;justify-content:space-between;box-shadow:0 4px 16px rgba(0,0,0,0.5);font-family:sans-serif;';
     bar.innerHTML = `
       <div>
-        <strong>⚠️ PWA Notice:</strong> You opened this file directly with <code>file:///</code>. Chrome disables Service Workers and Install prompts on file URLs. Please open via <strong>VS Code Live Server</strong> (<code>http://127.0.0.1:5500</code>) to install the app.
+        <strong>⚠️ PWA Notice:</strong> You opened this file directly with <code>file:///</code>. Chrome disables Service Workers and Install prompts on file URLs. Please run <code>npm start</code> and open <code>http://127.0.0.1:3000</code> (or your HTTPS URL) to install the app.
       </div>
       <button style="background:rgba(255,255,255,0.2);border:none;color:#fff;padding:4px 10px;border-radius:6px;cursor:pointer;font-weight:bold;margin-left:12px;" onclick="this.parentElement.remove()">Dismiss</button>
     `;
@@ -60,9 +60,9 @@
     const toast = document.createElement('div');
     toast.id = 'pulse-network-toast';
     toast.className = `pulse-pwa-toast ${status}`;
-    toast.innerHTML = status === 'offline' 
-      ? '<span class="toast-dot offline"></span> You are offline. Cached health data is available.' 
-      : '<span class="toast-dot online"></span> Back online. Syncing fitness metrics.';
+    toast.innerHTML = status === 'offline'
+      ? '<span class="toast-dot offline"></span> You are offline. Cached pages & workout timer remain available; account sync requires internet.'
+      : '<span class="toast-dot online"></span> Back online. Live server connection restored.';
 
     document.body.appendChild(toast);
     setTimeout(() => {

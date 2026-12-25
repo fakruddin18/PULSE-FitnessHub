@@ -41,6 +41,7 @@ pulse-fitness-hub/
 │   ├── nutrition.html           # Macro progress bars, smart food calc, add/edit/delete meal diary
 │   ├── analytics.html           # 7D/30D SVG charts, 28-day real heatmap & weight history
 │   ├── settings.html            # Profile, goals, macro targets, theme, units, export & migration
+│   ├── offline.html             # Dedicated offline fallback page
 │   ├── manifest.json            # PWA manifest
 │   ├── sw.js                    # Service worker (bypasses /api/* caching)
 │   ├── css/style.css            # Complete dark glassmorphism design system
@@ -233,3 +234,22 @@ Open **http://127.0.0.1:3000** in your browser (and check **http://127.0.0.1:300
 | `PUT` | `/api/settings/goals` | Yes | Update daily & macro fitness targets |
 | `PUT` | `/api/settings/preferences` | Yes | Update accent theme, units & reminders |
 | `GET` | `/api/settings/export` | Yes | Download full user backup JSON (no credentials) |
+
+---
+
+## 📱 Installing Pulse as a Mobile App (PWA)
+
+When served over **HTTPS** (no Play Store or App Store publishing required):
+
+### Android (Chrome)
+1. Open the app over **HTTPS** in **Chrome**.
+2. Tap **Install** on the **Install Pulse App** banner (or tap **`⋮` → Install app / Add to Home screen**).
+3. Launch **Pulse** from your home screen — it opens in full-screen standalone mode with the Pulse icon, dark splash screen, and 4 long-press shortcuts (`Overview`, `Workouts`, `Nutrition`, `Analytics`).
+
+### iPhone / iPad (Safari)
+1. Open the app over **HTTPS** in **Safari**.
+2. Tap the **Share** icon (square with arrow pointing up).
+3. Scroll down and tap **Add to Home Screen** → confirm **Pulse** → tap **Add**.
+4. Launch **Pulse** from your home screen in standalone mode.
+
+> **Offline note:** Cached pages, the HIIT workout timer (with Web Audio cues), and the built-in food database work offline, with `offline.html` shown for uncached pages. Private `/api/*` responses are never cached; live MySQL sync resumes automatically when back online.

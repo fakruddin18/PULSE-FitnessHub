@@ -375,10 +375,10 @@ function setupSmartFoodCalculator() {
     suggestionsBox.innerHTML = matches.map((f, idx) => `
       <div class="food-suggestion-item" data-index="${idx}">
         <div>
-          <div class="food-sug-name">${f.name}</div>
-          <div class="food-sug-details">${f.calories} kcal • C: ${f.carbs}g • F: ${f.fat}g (per ${f.baseQty}${f.unit})</div>
+          <div class="food-sug-name">${escapeHtml(f.name)}</div>
+          <div class="food-sug-details">${Number(f.calories) || 0} kcal • C: ${Number(f.carbs) || 0}g • F: ${Number(f.fat) || 0}g (per ${Number(f.baseQty) || 0}${escapeHtml(f.unit)})</div>
         </div>
-        <div class="food-sug-badge">${f.protein}g P</div>
+        <div class="food-sug-badge">${Number(f.protein) || 0}g P</div>
       </div>
     `).join('') + `
       <div class="food-not-found-hint" style="border-top: 1px solid rgba(255,255,255,0.06); font-size: 0.76rem;">

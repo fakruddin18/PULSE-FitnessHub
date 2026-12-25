@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <meta name="theme-color" content="#050811">
+  <title>Pulse | You Are Offline</title>
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(6, 182, 212, 0.12), transparent 50%),
+        #050811;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    .offline-card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(13, 18, 35, 0.9);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 22px;
+      padding: 32px 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), 0 0 24px rgba(16, 185, 129, 0.18);
+    }
+    .icon-wrap {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 16px;
+      border-radius: 18px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+    }
+    h1 { font-size: 1.35rem; font-weight: 800; margin-bottom: 8px; }
+    p { font-size: 0.9rem; color: #94a3b8; line-height: 1.5; margin-bottom: 18px; }
+    ul {
+      text-align: left;
+      list-style: none;
+      margin: 0 0 22px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 0.84rem;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: 9999px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+  </style>
+</head>
+<body>
+  <main class="offline-card">
+    <div class="icon-wrap">📡</div>
+    <h1>You're Offline</h1>
+    <p>Pulse couldn't reach the server right now. Check your internet connection to access your live MySQL account data.</p>
+    <ul>
+      <li>✅ Cached app pages & styles still open</li>
+      <li>✅ HIIT workout timer & audio cues work offline</li>
+      <li>✅ Built-in food database autocomplete works offline</li>
+      <li>⏳ Live MySQL sync resumes once you reconnect</li>
+    </ul>
+    <div class="actions">
+      <button type="button" class="btn btn-primary" onclick="window.location.reload()">Try Reconnecting</button>
+      <a href="workouts.html" class="btn btn-secondary">Open Workout Timer</a>
+      <a href="index.html" class="btn btn-secondary">Back to Dashboard</a>
+    </div>
+  </main>
+</body>
+</html>

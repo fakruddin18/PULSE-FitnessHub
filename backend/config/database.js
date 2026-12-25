@@ -3,6 +3,7 @@
  * Uses environment variables from .env (never hardcoded credentials).
  */
 
+const fs = require('fs');
 const mysql = require('mysql2/promise');
 
 const host = process.env.DB_HOST || '127.0.0.1';
@@ -12,6 +13,26 @@ const allowPublicKeyRetrieval =
   process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL !== undefined
     ? process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true'
     : !useSsl && isLocalHost;
+
+function buildSslConfig() {
+  if (!useSsl) return null;
+  const ssl = { rejectUnauthorized: true };
+
+  if (process.env.DB_SSL_CA && process.env.DB_SSL_CA.trim()) {
+    // Support escaped newlines when CA PEM is stored in an env var
+    ssl.ca = process.env.DB_SSL_CA.replace(/\\n/g, '\n');
+  } else if (process.env.DB_SSL_CA_PATH && process.env.DB_SSL_CA_PATH.trim()) {
+    const caPath = process.env.DB_SSL_CA_PATH.trim();
+    if (!fs.existsSync(caPath)) {
+      throw new Error('DB_SSL_CA_PATH file does not exist. Check your .env configuration.');
+    }
+    ssl.ca = fs.readFileSync(caPath, 'utf8');
+  }
+
+  return ssl;
+}
+
+const sslConfig = buildSslConfig();
 
 const dbConfig = {
   host,
@@ -24,7 +45,7 @@ const dbConfig = {
   queueLimit: 0,
   charset: 'utf8mb4',
   timezone: 'Z',
-  ...(useSsl ? { ssl: { rejectUnauthorized: true } } : {}),
+  ...(sslConfig ? { ssl: sslConfig } : {}),
   ...(allowPublicKeyRetrieval ? { allowPublicKeyRetrieval: true } : {})
 };
 

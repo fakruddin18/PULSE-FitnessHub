@@ -26,6 +26,7 @@ const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
 const IS_PROD = process.env.NODE_ENV === 'production';
 const FRONTEND_DIR = path.join(__dirname, '..', 'frontend');
 
@@ -139,21 +140,84 @@ app.use('/api', notFoundHandler);
 app.use(
   express.static(FRONTEND_DIR, {
     index: 'index.html',
-    extensions: ['html']
+    extensions: ['html'],
+    setHeaders: (res, filePath) => {
+      // Ensure browsers always check for Service Worker & manifest updates
+      const baseName = path.basename(filePath);
+      if (baseName === 'sw.js' || baseName === 'manifest.json') {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    }
   })
 );
 
 // Global error handler
 app.use(errorHandler);
 
+let isShuttingDown = false;
+
+/**
+ * Gracefully close HTTP server, MySQL session store, and database pool.
+ */
+async function gracefulShutdown(signal, activeServer) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.log(`[Shutdown] Received ${signal}. Closing server, session store, and DB pool...`);
+
+  const forceExitTimer = setTimeout(() => {
+    console.error('[Shutdown] Forced exit after timeout.');
+    process.exit(1);
+  }, 10000);
+  forceExitTimer.unref();
+
+  let exitCode = 0;
+
+  try {
+    if (activeServer && activeServer.listening) {
+      await new Promise((resolve, reject) => {
+        activeServer.close((err) => (err ? reject(err) : resolve()));
+      });
+      console.log('[Shutdown] HTTP server closed.');
+    }
+  } catch (err) {
+    exitCode = 1;
+    console.error('[Shutdown] Error closing HTTP server:', err.message);
+  }
+
+  try {
+    if (sessionStore && typeof sessionStore.close === 'function') {
+      await sessionStore.close();
+      console.log('[Shutdown] MySQL session store closed.');
+    }
+  } catch (err) {
+    exitCode = 1;
+    console.error('[Shutdown] Error closing session store:', err.message);
+  }
+
+  try {
+    await pool.end();
+    console.log('[Shutdown] MySQL connection pool closed.');
+  } catch (err) {
+    exitCode = 1;
+    console.error('[Shutdown] Error closing DB pool:', err.message);
+  }
+
+  clearTimeout(forceExitTimer);
+  process.exit(exitCode);
+}
+
 // Start HTTP server only when executed directly (so tests can import { app })
 let server = null;
 if (require.main === module) {
-  server = app.listen(PORT, '127.0.0.1', async () => {
-    console.log(`Pulse Fitness Hub server running at http://127.0.0.1:${PORT}`);
+  server = app.listen(PORT, HOST, async () => {
+    const displayHost = HOST === '0.0.0.0' ? '127.0.0.1' : HOST;
+    console.log(`Pulse Fitness Hub server listening on ${HOST}:${PORT} (local: http://${displayHost}:${PORT})`);
     console.log(`Serving frontend from: ${FRONTEND_DIR}`);
     await testConnection();
   });
+
+  process.once('SIGTERM', () => gracefulShutdown('SIGTERM', server));
+  process.once('SIGINT', () => gracefulShutdown('SIGINT', server));
 }
 
-module.exports = { app, server, sessionStore };
+module.exports = { app, server, sessionStore, gracefulShutdown };

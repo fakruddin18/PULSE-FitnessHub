@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=4.1">
+  <link rel="stylesheet" href="css/style.css?v=4.2">
   <style>
     /* Analytics & Modern Neon Chart Specific Styles */
     .chart-container-card {
@@ -192,6 +192,18 @@
       margin-top: 18px;
       overflow-x: auto;
       padding-bottom: 8px;
+    }
+    @media (max-width: 640px) {
+      .heatmap-card {
+        padding: 18px 14px;
+      }
+      .heatmap-grid {
+        grid-template-columns: repeat(7, 1fr);
+        gap: 6px;
+      }
+      .chart-container-card {
+        padding: 18px 14px;
+      }
     }
     .heat-cell {
       aspect-ratio: 1;
@@ -427,22 +439,22 @@
 
     <!-- 4 High-Level Summary Stats Cards -->
     <div class="dashboard-grid" style="margin-bottom: 24px;">
-      <div class="metric-card" style="grid-column: span 3;">
+      <div class="metric-card grid-span-3">
         <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted);">AVG DAILY BURN</span>
         <div style="font-size: 1.8rem; font-weight: 800; font-family: var(--font-mono); margin: 6px 0; color: #f43f5e;"><span id="statAvgBurn">0</span> <span style="font-size: 0.85rem; color: var(--text-subtle);">kcal</span></div>
         <div id="statAvgBurnSub" style="font-size: 0.75rem; color: var(--text-subtle);">No records yet</div>
       </div>
-      <div class="metric-card" style="grid-column: span 3;">
+      <div class="metric-card grid-span-3">
         <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted);">AVG DAILY STEPS</span>
         <div style="font-size: 1.8rem; font-weight: 800; font-family: var(--font-mono); margin: 6px 0; color: #f59e0b;"><span id="statAvgSteps">0</span> <span style="font-size: 0.85rem; color: var(--text-subtle);">steps</span></div>
         <div id="statAvgStepsSub" style="font-size: 0.75rem; color: var(--text-subtle);">No records yet</div>
       </div>
-      <div class="metric-card" style="grid-column: span 3;">
+      <div class="metric-card grid-span-3">
         <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted);">TOTAL ACTIVE TIME</span>
         <div style="font-size: 1.8rem; font-weight: 800; font-family: var(--font-mono); margin: 6px 0; color: #10b981;"><span id="statActiveHours">0</span> <span style="font-size: 0.85rem; color: var(--text-subtle);">hrs</span></div>
         <div id="statActiveHoursSub" style="font-size: 0.75rem; color: var(--text-subtle);">0 sessions</div>
       </div>
-      <div class="metric-card" style="grid-column: span 3;">
+      <div class="metric-card grid-span-3">
         <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted);">CONSISTENCY SCORE</span>
         <div style="font-size: 1.8rem; font-weight: 800; font-family: var(--font-mono); margin: 6px 0; color: #06b6d4;"><span id="statConsistency">0</span>%</div>
         <div id="analyticsStreakSubtext" style="font-size: 0.75rem; color: #06b6d4;">Current 0-day streak 🔥</div>

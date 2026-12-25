@@ -45,18 +45,11 @@
   ],
   "screenshots": [
     {
-      "src": "icons/screenshot-wide.png",
-      "sizes": "1024x576",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "Pulse Fitness Dashboard on Desktop"
-    },
-    {
       "src": "icons/screenshot-narrow.png",
       "sizes": "1024x576",
       "type": "image/png",
-      "form_factor": "narrow",
-      "label": "Pulse Fitness Dashboard Mobile Overview"
+      "form_factor": "wide",
+      "label": "Pulse Fitness Dashboard Overview"
     }
   ],
   "shortcuts": [

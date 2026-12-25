@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=4.1">
+  <link rel="stylesheet" href="css/style.css?v=4.2">
   <style>
     /* Theme color picker pills */
     .color-swatches {
@@ -276,7 +276,7 @@
 
     <div class="dashboard-grid">
       <!-- Left Column: Goals & Profile -->
-      <div class="card" style="grid-column: span 7;">
+      <div class="card grid-span-7">
         <div class="card-header">
           <div class="card-title">
             <div class="card-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">🎯</div>
@@ -290,7 +290,7 @@
             <input type="text" id="settingProfileName" class="form-input" required>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
+          <div class="form-grid-3">
             <div class="form-group">
               <label class="form-label">Age</label>
               <input type="number" id="settingAge" class="form-input" min="10" max="120" placeholder="Optional">
@@ -311,7 +311,7 @@
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+          <div class="form-grid-2">
             <div class="form-group">
               <label class="form-label">Daily Burn Goal (kcal)</label>
               <input type="number" id="settingCalGoal" class="form-input" min="500" max="10000" required>
@@ -322,7 +322,7 @@
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+          <div class="form-grid-2">
             <div class="form-group">
               <label class="form-label">Daily Step Goal (steps)</label>
               <input type="number" id="settingStepGoal" class="form-input" min="1000" max="50000" required>
@@ -333,7 +333,7 @@
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+          <div class="form-grid-2">
             <div class="form-group">
               <label class="form-label">Calorie Intake Goal (kcal)</label>
               <input type="number" id="settingIntakeGoal" class="form-input" min="500" max="10000" value="2200" required>
@@ -344,7 +344,7 @@
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
+          <div class="form-grid-3">
             <div class="form-group">
               <label class="form-label">Protein Goal (g)</label>
               <input type="number" id="settingProteinGoal" class="form-input" min="10" max="600" value="150" required>
@@ -366,7 +366,7 @@
       </div>
 
       <!-- Right Column: Theme & Data Management -->
-      <div style="grid-column: span 5; display: flex; flex-direction: column; gap: 20px;">
+      <div class="grid-span-5" style="display: flex; flex-direction: column; gap: 20px;">
         <!-- Accent Theme Picker -->
         <div class="card">
           <div class="card-header">
@@ -384,7 +384,7 @@
             <button class="color-swatch-btn swatch-rose" data-color="rose" title="Rose Neon"></button>
           </div>
 
-          <div style="margin-top: 16px; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center;">
+          <div class="prefs-grid-row">
             <div>
               <label class="form-label" style="margin-bottom: 4px;">Units</label>
               <select id="settingMeasurementSystem" class="form-select" style="padding: 8px 10px;">

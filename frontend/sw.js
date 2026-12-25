@@ -1,5 +1,5 @@
 // Pulse Fitness & Wellness Hub - Service Worker
-const CACHE_NAME = 'pulse-fitness-v35';
+const CACHE_NAME = 'pulse-fitness-v36';
 
 const STATIC_ASSETS = [
   './',
@@ -8,6 +8,7 @@ const STATIC_ASSETS = [
   './nutrition.html',
   './analytics.html',
   './settings.html',
+  './offline.html',
   './css/style.css',
   './js/api.js',
   './js/auth.js',
@@ -98,7 +99,9 @@ self.addEventListener('fetch', (event) => {
         .catch(async () => {
           const cachedRes = await caches.match(req);
           if (cachedRes) return cachedRes;
-          // Fallback to cached index.html if navigating offline
+          // Fallback to dedicated offline page (never serves stale private API responses)
+          const offlinePage = await caches.match('./offline.html');
+          if (offlinePage) return offlinePage;
           const fallback = await caches.match('./index.html');
           return fallback || new Response('Offline - Pulse Fitness Hub', {
             headers: { 'Content-Type': 'text/plain' }
