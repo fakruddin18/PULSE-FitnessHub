@@ -25,3 +25,4 @@ build/
 .env
 *.env
 backend/local_dev_db.json
+/backend/certs/
