@@ -4,6 +4,7 @@
  */
 
 const STORAGE_KEY = 'pulse_fitness_data_v1';
+const GUEST_DATA_RESET_KEY = 'pulse_guest_data_reset_v1';
 
 // Default initial dataset
 const DEFAULT_DATA = {
@@ -347,6 +348,26 @@ class PulseStore {
       this.updateStreakUI(false);
       if (window.PulseSync) window.PulseSync.refreshStatusUI();
       window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'logout' } }));
+    }
+
+    // Guest mode starts with a clean local dataset exactly once. Keep later
+    // guest activity persistent, and never touch account-isolated server data.
+    if (!user) this.resetGuestDataOnce();
+  }
+
+  resetGuestDataOnce() {
+    try {
+      if (localStorage.getItem(GUEST_DATA_RESET_KEY) === 'true') return false;
+      const freshGuestData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      this.save(freshGuestData);
+      localStorage.setItem(GUEST_DATA_RESET_KEY, 'true');
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', {
+        detail: { source: 'guest-data-initialized' }
+      }));
+      return true;
+    } catch (err) {
+      console.warn('[PulseStore] Could not initialize clean guest data:', err);
+      return false;
     }
   }
 
