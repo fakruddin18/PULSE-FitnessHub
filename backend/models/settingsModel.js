@@ -10,8 +10,9 @@ const nutritionModel = require('./nutritionModel');
 const analyticsModel = require('./analyticsModel');
 const { formatDateFromDb } = require('../utils/dateUtils');
 
-async function updateProfile(userId, { displayName, heightCm, age, gender }) {
-  await pool.execute(
+async function updateProfile(userId, { displayName, heightCm, age, gender }, externalConn = null) {
+  const db = externalConn || pool;
+  await db.execute(
     `UPDATE user_profiles
         SET display_name = COALESCE(?, display_name),
             height_cm = ?,
@@ -26,11 +27,12 @@ async function updateProfile(userId, { displayName, heightCm, age, gender }) {
       userId
     ]
   );
-  return await userModel.findSafeUserById(userId);
+  return await userModel.findSafeUserById(userId, externalConn);
 }
 
-async function updateGoals(userId, g) {
-  await pool.execute(
+async function updateGoals(userId, g, externalConn = null) {
+  const db = externalConn || pool;
+  await db.execute(
     `UPDATE fitness_goals
         SET calories_burn_goal = ?,
             calories_intake_goal = ?,
@@ -55,11 +57,12 @@ async function updateGoals(userId, g) {
       userId
     ]
   );
-  return await userModel.findSafeUserById(userId);
+  return await userModel.findSafeUserById(userId, externalConn);
 }
 
-async function updatePreferences(userId, { accentTheme, measurementSystem, notificationsEnabled }) {
-  await pool.execute(
+async function updatePreferences(userId, { accentTheme, measurementSystem, notificationsEnabled }, externalConn = null) {
+  const db = externalConn || pool;
+  await db.execute(
     `UPDATE user_settings
         SET accent_theme = COALESCE(?, accent_theme),
             measurement_system = COALESCE(?, measurement_system),
@@ -72,7 +75,7 @@ async function updatePreferences(userId, { accentTheme, measurementSystem, notif
       userId
     ]
   );
-  return await userModel.findSafeUserById(userId);
+  return await userModel.findSafeUserById(userId, externalConn);
 }
 
 async function exportUserData(userId) {

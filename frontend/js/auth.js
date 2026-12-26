@@ -7,6 +7,8 @@
 
   let currentUser = null;
   let authInitialized = false;
+  let serverVerified = false;
+  let offlineMode = false;
   const authStateListeners = [];
 
   function escapeHtml(text) {
@@ -43,6 +45,45 @@
       return Boolean(currentUser && currentUser.id);
     },
 
+    isServerVerified() {
+      return Boolean(serverVerified && currentUser && currentUser.id);
+    },
+
+    isOfflineMode() {
+      return Boolean(offlineMode && currentUser && currentUser.id);
+    },
+
+    // Explicitly enter offline cached view for a previously authenticated account (user-initiated only)
+    async enterOfflineMode(accountMeta) {
+      if (!accountMeta || !accountMeta.userId || !window.PulseOfflineDB) return null;
+      const uid = String(accountMeta.userId);
+      const cachedProfile = await window.PulseOfflineDB.getCache(uid, 'profile');
+      const cachedSettings = await window.PulseOfflineDB.getCache(uid, 'settings');
+      const cachedGoals = await window.PulseOfflineDB.getCache(uid, 'goals');
+
+      window.PulseOfflineDB.setOfflineUnlockedUserId(uid);
+      const offlineUser = {
+        id: uid,
+        email: accountMeta.email || '',
+        displayName: accountMeta.displayName || (cachedProfile && cachedProfile.name) || 'Pulse User',
+        profile: cachedProfile || { name: accountMeta.displayName || 'Pulse User', streak: 0, accent: 'emerald' },
+        settings: cachedSettings || { accentTheme: 'emerald', measurementSystem: 'metric', notificationsEnabled: true },
+        goals: cachedGoals || { calories: 2200, water: 2500, steps: 10000, activeMins: 45 },
+        offline: true
+      };
+
+      serverVerified = false;
+      offlineMode = true;
+      authInitialized = true;
+      updateAuthUI(offlineUser);
+      if (window.PulseSync) {
+        window.PulseSync.hideOfflineResumeBanner();
+        window.PulseSync.markOffline();
+      }
+      window.dispatchEvent(new CustomEvent('pulse:auth-changed', { detail: { user: offlineUser, offline: true } }));
+      return offlineUser;
+    },
+
     onAuthStateChanged(callback) {
       if (typeof callback === 'function') {
         authStateListeners.push(callback);
@@ -56,15 +97,78 @@
     async refreshSession() {
       if (!window.PulseAPI || !window.PulseAPI.auth) {
         authInitialized = true;
+        serverVerified = false;
+        offlineMode = false;
         updateAuthUI(null);
         return null;
       }
 
-      const res = await window.PulseAPI.auth.me();
-      const user = res && res.success && res.user ? res.user : null;
+      const status = typeof window.PulseAPI.auth.meStatus === 'function'
+        ? await window.PulseAPI.auth.meStatus()
+        : { ok: false, offline: false, status: 401, data: await window.PulseAPI.auth.me() };
+
+      if (status.ok && status.data && status.data.success && status.data.user) {
+        const user = status.data.user;
+        serverVerified = true;
+        offlineMode = false;
+        authInitialized = true;
+        if (window.PulseOfflineDB) {
+          await window.PulseOfflineDB.saveAccountMeta(user);
+          // Keep tab offline marker aligned for seamless offline page refreshes during active tab use
+          window.PulseOfflineDB.setOfflineUnlockedUserId(user.id);
+        }
+        if (window.PulseSync) {
+          window.PulseSync.hideOfflineResumeBanner();
+          window.PulseSync.markReachable();
+        }
+        updateAuthUI(user);
+        window.dispatchEvent(new CustomEvent('pulse:auth-changed', { detail: { user, offline: false } }));
+        if (window.PulseSync) {
+          window.PulseSync.syncNow({ manual: false });
+        }
+        return user;
+      }
+
+      // Network / server unreachable: never auto-authenticate from IndexedDB!
+      if (status.offline && window.PulseOfflineDB) {
+        serverVerified = false;
+        const unlockedUid = window.PulseOfflineDB.getOfflineUnlockedUserId();
+        if (unlockedUid) {
+          const meta = await window.PulseOfflineDB.getAccountMeta(unlockedUid);
+          if (meta) {
+            return await this.enterOfflineMode(meta);
+          }
+        }
+        // Fresh unauthenticated tab while offline: stay in guest UI and offer explicit Continue Offline
+        offlineMode = false;
+        authInitialized = true;
+        updateAuthUI(null);
+        const recent = await window.PulseOfflineDB.getMostRecentCachedAccount();
+        if (recent && window.PulseSync) {
+          window.PulseSync.showOfflineResumeBanner(recent);
+        }
+        return null;
+      }
+
+      // Real server 401 / invalid session: revoke offline unlock & require sign-in
+      const wasOfflineOrActive = Boolean(currentUser || offlineMode);
+      serverVerified = false;
+      offlineMode = false;
       authInitialized = true;
-      updateAuthUI(user);
-      return user;
+      if (window.PulseOfflineDB) {
+        window.PulseOfflineDB.clearOfflineUnlock();
+      }
+      updateAuthUI(null);
+      if (wasOfflineOrActive) {
+        window.dispatchEvent(new CustomEvent('pulse:auth-changed', { detail: { user: null, expired: true } }));
+        if (window.showToast) {
+          window.showToast('Your session has expired. Please sign in again to synchronize.');
+        }
+      }
+      if (window.PulseSync) {
+        window.PulseSync.refreshStatusUI();
+      }
+      return null;
     },
 
     // 1. Register new account in MySQL (bcrypt hashed password + new session)
@@ -83,9 +187,22 @@
         throw new Error((res && res.error) || 'Registration failed.');
       }
 
+      serverVerified = true;
+      offlineMode = false;
       authInitialized = true;
+      if (window.PulseOfflineDB) {
+        await window.PulseOfflineDB.saveAccountMeta(res.user);
+        window.PulseOfflineDB.setOfflineUnlockedUserId(res.user.id);
+      }
+      if (window.PulseSync) {
+        window.PulseSync.hideOfflineResumeBanner();
+        window.PulseSync.markReachable();
+      }
       updateAuthUI(res.user);
-      window.dispatchEvent(new CustomEvent('pulse:auth-changed', { detail: { user: res.user } }));
+      window.dispatchEvent(new CustomEvent('pulse:auth-changed', { detail: { user: res.user, offline: false } }));
+      if (window.PulseSync) {
+        window.PulseSync.syncNow({ manual: false });
+      }
       return res.user;
     },
 
@@ -104,9 +221,22 @@
         throw new Error((res && res.error) || 'Sign in failed.');
       }
 
+      serverVerified = true;
+      offlineMode = false;
       authInitialized = true;
+      if (window.PulseOfflineDB) {
+        await window.PulseOfflineDB.saveAccountMeta(res.user);
+        window.PulseOfflineDB.setOfflineUnlockedUserId(res.user.id);
+      }
+      if (window.PulseSync) {
+        window.PulseSync.hideOfflineResumeBanner();
+        window.PulseSync.markReachable();
+      }
       updateAuthUI(res.user);
-      window.dispatchEvent(new CustomEvent('pulse:auth-changed', { detail: { user: res.user } }));
+      window.dispatchEvent(new CustomEvent('pulse:auth-changed', { detail: { user: res.user, offline: false } }));
+      if (window.PulseSync) {
+        window.PulseSync.syncNow({ manual: false });
+      }
       return res.user;
     },
 
@@ -120,8 +250,16 @@
         console.warn('[PulseAuth] Logout note:', err.message);
       }
       currentUser = null;
+      serverVerified = false;
+      offlineMode = false;
+      if (window.PulseOfflineDB) {
+        window.PulseOfflineDB.clearOfflineUnlock();
+      }
       updateAuthUI(null);
       window.dispatchEvent(new CustomEvent('pulse:auth-changed', { detail: { user: null } }));
+      if (window.PulseSync) {
+        window.PulseSync.refreshStatusUI();
+      }
       if (window.showToast) {
         window.showToast('Signed out successfully.');
       }
@@ -320,11 +458,16 @@
         av.title = `${user.displayName || user.email} (Click to manage account)`;
         av.classList.add('logged-in');
       } else {
-        const fallbackName = (window.pulseStore && window.pulseStore.getData()?.profile?.name) || 'M';
-        av.textContent = fallbackName.charAt(0).toUpperCase();
-        av.title = 'Guest Mode (Click to Sign In / Create Account)';
-        av.classList.remove('logged-in');
-      }
+  av.innerHTML = `
+    <img
+      src="icons/icon.svg"
+      alt="Pulse Fitness Hub"
+      style="width:100%;height:100%;object-fit:cover;border-radius:50%;"
+    >
+  `;
+  av.title = 'Guest Mode (Click to Sign In / Create Account)';
+  av.classList.remove('logged-in');
+}
 
       av.onclick = (e) => {
         e.stopPropagation();
@@ -338,9 +481,13 @@
 
     const welcomeUser = document.getElementById('welcomeUser');
     if (welcomeUser) {
-      const localName = (window.pulseStore && window.pulseStore.getData()?.profile?.name) || 'Munna';
-      const name = user ? (user.displayName || user.email.split('@')[0]) : localName;
-      welcomeUser.innerHTML = `Welcome back, <span class="user-highlight">${escapeHtml(name)}</span> 👋`;
+      const name = user
+  ? (user.displayName || user.email.split('@')[0])
+  : 'Guest';
+
+welcomeUser.innerHTML = user
+  ? `Welcome back, <span class="user-highlight">${escapeHtml(name)}</span> 👋`
+  : `Welcome to <span class="user-highlight">Pulse Fitness Hub</span> 👋`;
     }
 
     notifyListeners(user);
@@ -378,9 +525,9 @@
       <div style="padding: 6px 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.08);">
         <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">${escapeHtml(user.displayName || 'User')}</div>
         <div style="font-size: 0.75rem; color: #94a3b8; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(user.email || '')}</div>
-        <div style="display:inline-flex; align-items:center; gap:5px; margin-top:6px; font-size:0.7rem; color:#10b981; font-weight:600;">
-          <span style="width:6px; height:6px; border-radius:50%; background:#10b981; box-shadow:0 0 6px #10b981;"></span>
-          Session Active
+        <div style="display:inline-flex; align-items:center; gap:5px; margin-top:6px; font-size:0.7rem; color:${offlineMode ? '#f59e0b' : '#10b981'}; font-weight:600;">
+          <span style="width:6px; height:6px; border-radius:50%; background:${offlineMode ? '#f59e0b' : '#10b981'}; box-shadow:0 0 6px ${offlineMode ? '#f59e0b' : '#10b981'};"></span>
+          ${offlineMode ? 'Offline Mode (Cached)' : 'Session Active'}
         </div>
       </div>
       <div style="padding-top: 8px; display:flex; flex-direction:column; gap:4px;">
@@ -409,11 +556,20 @@
     setTimeout(() => document.addEventListener('click', closeMenu), 50);
   }
 
-  // Handle session expiration events from PulseAPI
+  // Handle session expiration events from PulseAPI / PulseSync
   window.addEventListener('pulse:unauthorized', () => {
-    if (currentUser) {
+    if (currentUser || offlineMode) {
       currentUser = null;
+      serverVerified = false;
+      offlineMode = false;
+      if (window.PulseOfflineDB) {
+        window.PulseOfflineDB.clearOfflineUnlock();
+      }
       updateAuthUI(null);
+      window.dispatchEvent(new CustomEvent('pulse:auth-changed', { detail: { user: null, expired: true } }));
+      if (window.PulseSync) {
+        window.PulseSync.refreshStatusUI();
+      }
       if (window.showToast) {
         window.showToast('Your session has expired. Please sign in again.');
       }

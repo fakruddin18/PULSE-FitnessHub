@@ -65,12 +65,13 @@ async function getHistoryRange(userId, startDate, endDate) {
 /**
  * Atomically log water intake in water_logs and increment daily_activity.water_ml.
  */
-async function addWater(userId, dateStr, amountMl) {
-  const connection = await pool.getConnection();
+async function addWater(userId, dateStr, amountMl, externalConn = null) {
+  const ownsConn = !externalConn;
+  const connection = externalConn || await pool.getConnection();
   try {
-    await connection.beginTransaction();
+    if (ownsConn) await connection.beginTransaction();
 
-    await connection.execute(
+    const [waterInsert] = await connection.execute(
       `INSERT INTO water_logs (user_id, activity_date, amount_ml)
        VALUES (?, ?, ?)`,
       [userId, dateStr, amountMl]
@@ -91,7 +92,7 @@ async function addWater(userId, dateStr, amountMl) {
       [userId, dateStr]
     );
 
-    await connection.commit();
+    if (ownsConn) await connection.commit();
     const row = rows[0];
     return {
       date: formatDateFromDb(row.activity_date),
@@ -99,24 +100,26 @@ async function addWater(userId, dateStr, amountMl) {
       steps: Number(row.steps || 0),
       calories: Number(row.calories_burned || 0),
       water: Number(row.water_ml || 0),
-      activeMins: Number(row.active_mins || 0)
+      activeMins: Number(row.active_mins || 0),
+      waterLogId: waterInsert.insertId
     };
   } catch (err) {
-    await connection.rollback();
+    if (ownsConn) await connection.rollback();
     throw err;
   } finally {
-    connection.release();
+    if (ownsConn) connection.release();
   }
 }
 
 /**
  * Atomically increment daily steps and estimated calories burned (0.04 kcal/step).
  */
-async function addSteps(userId, dateStr, steps) {
+async function addSteps(userId, dateStr, steps, externalConn = null) {
   const burned = Math.round(steps * 0.04);
-  const connection = await pool.getConnection();
+  const ownsConn = !externalConn;
+  const connection = externalConn || await pool.getConnection();
   try {
-    await connection.beginTransaction();
+    if (ownsConn) await connection.beginTransaction();
 
     await connection.execute(
       `INSERT INTO daily_activity (user_id, activity_date, steps, calories_burned)
@@ -135,7 +138,7 @@ async function addSteps(userId, dateStr, steps) {
       [userId, dateStr]
     );
 
-    await connection.commit();
+    if (ownsConn) await connection.commit();
     const row = rows[0];
     return {
       date: formatDateFromDb(row.activity_date),
@@ -147,10 +150,10 @@ async function addSteps(userId, dateStr, steps) {
       caloriesAdded: burned
     };
   } catch (err) {
-    await connection.rollback();
+    if (ownsConn) await connection.rollback();
     throw err;
   } finally {
-    connection.release();
+    if (ownsConn) connection.release();
   }
 }
 
@@ -158,10 +161,11 @@ async function addSteps(userId, dateStr, steps) {
  * Atomically log a completed workout from the dashboard quick-log modal,
  * update daily_activity rollup, and extend/maintain the user's exercise streak.
  */
-async function addQuickWorkout(userId, dateStr, { name, category, duration, calories, icon, notes }) {
-  const connection = await pool.getConnection();
+async function addQuickWorkout(userId, dateStr, { name, category, duration, calories, icon, notes }, externalConn = null) {
+  const ownsConn = !externalConn;
+  const connection = externalConn || await pool.getConnection();
   try {
-    await connection.beginTransaction();
+    if (ownsConn) await connection.beginTransaction();
 
     const [insertRes] = await connection.execute(
       `INSERT INTO workout_sessions (user_id, activity_date, name, category, duration_mins, calories_burned, icon, notes)
@@ -234,7 +238,7 @@ async function addQuickWorkout(userId, dateStr, { name, category, duration, calo
       [userId, dateStr]
     );
 
-    await connection.commit();
+    if (ownsConn) await connection.commit();
     const act = actRows[0];
     return {
       workout: {
@@ -260,10 +264,10 @@ async function addQuickWorkout(userId, dateStr, { name, category, duration, calo
       lastExerciseDate
     };
   } catch (err) {
-    await connection.rollback();
+    if (ownsConn) await connection.rollback();
     throw err;
   } finally {
-    connection.release();
+    if (ownsConn) connection.release();
   }
 }
 
@@ -271,8 +275,9 @@ async function addQuickWorkout(userId, dateStr, { name, category, duration, calo
  * Build the unified Recent Activity Timeline from real MySQL events
  * (workout_sessions, water_logs, nutrition_entries) for a given date.
  */
-async function getTimelineForDate(userId, dateStr) {
-  const [waterRows] = await pool.execute(
+async function getTimelineForDate(userId, dateStr, externalConn = null) {
+  const db = externalConn || pool;
+  const [waterRows] = await db.execute(
     `SELECT id, amount_ml, logged_at
        FROM water_logs
       WHERE user_id = ? AND activity_date = ?
@@ -281,7 +286,7 @@ async function getTimelineForDate(userId, dateStr) {
     [userId, dateStr]
   );
 
-  const [workoutRows] = await pool.execute(
+  const [workoutRows] = await db.execute(
     `SELECT id, name, category, duration_mins, calories_burned, icon, logged_at
        FROM workout_sessions
       WHERE user_id = ? AND activity_date = ?
@@ -290,7 +295,7 @@ async function getTimelineForDate(userId, dateStr) {
     [userId, dateStr]
   );
 
-  const [mealRows] = await pool.execute(
+  const [mealRows] = await db.execute(
     `SELECT id, meal_type, food_name, calories, protein_g, carbs_g, logged_at
        FROM nutrition_entries
       WHERE user_id = ? AND entry_date = ?

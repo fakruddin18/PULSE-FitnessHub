@@ -84,13 +84,16 @@ async function getWorkouts(userId, { date, from, to, limit = 100 } = {}) {
 /**
  * Log a completed workout session (+ optional exercises) and update daily_activity & streak.
  */
-async function createWorkout(userId, dateStr, workoutData) {
-  const result = await activityModel.addQuickWorkout(userId, dateStr, workoutData);
-  const exercises = Array.isArray(workoutData.exercises) ? workoutData.exercises : [];
+async function createWorkout(userId, dateStr, workoutData, externalConn = null) {
+  const ownsConn = !externalConn;
+  const conn = externalConn || await pool.getConnection();
+  try {
+    if (ownsConn) await conn.beginTransaction();
 
-  if (exercises.length > 0 && result.workout && result.workout.id) {
-    const conn = await pool.getConnection();
-    try {
+    const result = await activityModel.addQuickWorkout(userId, dateStr, workoutData, conn);
+    const exercises = Array.isArray(workoutData.exercises) ? workoutData.exercises : [];
+
+    if (exercises.length > 0 && result.workout && result.workout.id) {
       for (let i = 0; i < exercises.length; i++) {
         const ex = exercises[i];
         await conn.execute(
@@ -110,27 +113,32 @@ async function createWorkout(userId, dateStr, workoutData) {
           ]
         );
       }
-    } finally {
-      conn.release();
     }
-  }
 
-  return {
-    ...result,
-    workout: {
-      ...result.workout,
-      exercises
-    }
-  };
+    if (ownsConn) await conn.commit();
+    return {
+      ...result,
+      workout: {
+        ...result.workout,
+        exercises
+      }
+    };
+  } catch (err) {
+    if (ownsConn) await conn.rollback();
+    throw err;
+  } finally {
+    if (ownsConn) conn.release();
+  }
 }
 
 /**
  * Delete a workout session owned by userId and reverse its rollup contribution.
  */
-async function deleteWorkout(userId, workoutId) {
-  const connection = await pool.getConnection();
+async function deleteWorkout(userId, workoutId, externalConn = null) {
+  const ownsConn = !externalConn;
+  const connection = externalConn || await pool.getConnection();
   try {
-    await connection.beginTransaction();
+    if (ownsConn) await connection.beginTransaction();
 
     const [rows] = await connection.execute(
       `SELECT id, activity_date, duration_mins, calories_burned
@@ -142,7 +150,7 @@ async function deleteWorkout(userId, workoutId) {
     );
 
     if (rows.length === 0) {
-      await connection.rollback();
+      if (ownsConn) await connection.rollback();
       return false;
     }
 
@@ -162,21 +170,22 @@ async function deleteWorkout(userId, workoutId) {
       [Number(row.calories_burned || 0), Number(row.duration_mins || 0), userId, dateStr]
     );
 
-    await connection.commit();
+    if (ownsConn) await connection.commit();
     return true;
   } catch (err) {
-    await connection.rollback();
+    if (ownsConn) await connection.rollback();
     throw err;
   } finally {
-    connection.release();
+    if (ownsConn) connection.release();
   }
 }
 
 /**
  * Fetch all custom workout templates belonging to userId, including ordered exercises.
  */
-async function getCustomWorkouts(userId) {
-  const [rows] = await pool.execute(
+async function getCustomWorkouts(userId, externalConn = null) {
+  const db = externalConn || pool;
+  const [rows] = await db.execute(
     `SELECT id, name, category, difficulty, equipment, duration_mins, est_calories, icon, description, created_at, updated_at
        FROM custom_workouts
       WHERE user_id = ?
@@ -188,7 +197,7 @@ async function getCustomWorkouts(userId) {
 
   const ids = rows.map((r) => r.id);
   const placeholders = ids.map(() => '?').join(',');
-  const [exRows] = await pool.execute(
+  const [exRows] = await db.execute(
     `SELECT id, custom_workout_id, name, duration_sec, rest_sec, sets_count, reps_count, equipment, instructions, sort_order
        FROM workout_exercises
       WHERE custom_workout_id IN (${placeholders})
@@ -248,10 +257,11 @@ async function insertExercisesForCustom(connection, customId, exercises) {
   }
 }
 
-async function createCustomWorkout(userId, data) {
-  const connection = await pool.getConnection();
+async function createCustomWorkout(userId, data, externalConn = null) {
+  const ownsConn = !externalConn;
+  const connection = externalConn || await pool.getConnection();
   try {
-    await connection.beginTransaction();
+    if (ownsConn) await connection.beginTransaction();
 
     const [res] = await connection.execute(
       `INSERT INTO custom_workouts (
@@ -275,28 +285,29 @@ async function createCustomWorkout(userId, data) {
       await insertExercisesForCustom(connection, customId, data.exercises);
     }
 
-    await connection.commit();
-    const list = await getCustomWorkouts(userId);
+    if (ownsConn) await connection.commit();
+    const list = await getCustomWorkouts(userId, ownsConn ? null : connection);
     return list.find((item) => item.id === customId) || null;
   } catch (err) {
-    await connection.rollback();
+    if (ownsConn) await connection.rollback();
     throw err;
   } finally {
-    connection.release();
+    if (ownsConn) connection.release();
   }
 }
 
-async function updateCustomWorkout(userId, customId, data) {
-  const connection = await pool.getConnection();
+async function updateCustomWorkout(userId, customId, data, externalConn = null) {
+  const ownsConn = !externalConn;
+  const connection = externalConn || await pool.getConnection();
   try {
-    await connection.beginTransaction();
+    if (ownsConn) await connection.beginTransaction();
 
     const [existing] = await connection.execute(
       `SELECT id FROM custom_workouts WHERE id = ? AND user_id = ? LIMIT 1`,
       [customId, userId]
     );
     if (existing.length === 0) {
-      await connection.rollback();
+      if (ownsConn) await connection.rollback();
       return null;
     }
 
@@ -329,19 +340,20 @@ async function updateCustomWorkout(userId, customId, data) {
       }
     }
 
-    await connection.commit();
-    const list = await getCustomWorkouts(userId);
+    if (ownsConn) await connection.commit();
+    const list = await getCustomWorkouts(userId, ownsConn ? null : connection);
     return list.find((item) => item.id === customId) || null;
   } catch (err) {
-    await connection.rollback();
+    if (ownsConn) await connection.rollback();
     throw err;
   } finally {
-    connection.release();
+    if (ownsConn) connection.release();
   }
 }
 
-async function deleteCustomWorkout(userId, customId) {
-  const [res] = await pool.execute(
+async function deleteCustomWorkout(userId, customId, externalConn = null) {
+  const db = externalConn || pool;
+  const [res] = await db.execute(
     `DELETE FROM custom_workouts WHERE id = ? AND user_id = ?`,
     [customId, userId]
   );

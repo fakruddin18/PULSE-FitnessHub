@@ -8,71 +8,29 @@ const STORAGE_KEY = 'pulse_fitness_data_v1';
 // Default initial dataset
 const DEFAULT_DATA = {
   profile: {
-    name: 'Munna',
-    streak: 6,
+    name: '',
+    streak: 0,
     lastExerciseDate: null,
-    accent: 'emerald' // emerald, cyan, purple, rose
+    accent: 'emerald'
   },
   goals: {
-    calories: 2200, // kcal burn goal
-    water: 2500,    // ml
+    calories: 2200,
+    water: 2500,
     steps: 10000,
     activeMins: 45
   },
   today: {
-    calories: 1480,
-    water: 1750,
-    steps: 7650,
-    activeMins: 35
+    calories: 0,
+    water: 0,
+    steps: 0,
+    activeMins: 0
   },
-  meals: [
-    { id: 1, name: 'Greek Yogurt with Blueberries & Honey', type: 'Breakfast', calories: 340, protein: 22, carbs: 45, fat: 6, time: '08:15 AM' },
-    { id: 2, name: 'Grilled Chicken & Quinoa Salad Bowl', type: 'Lunch', calories: 620, protein: 48, carbs: 55, fat: 18, time: '01:00 PM' },
-    { id: 3, name: 'Almonds & Whey Protein Shake', type: 'Snack', calories: 280, protein: 26, carbs: 12, fat: 14, time: '04:30 PM' }
-  ],
-  workouts: [
-    { id: 1, name: 'Morning Outdoor Run', category: 'Cardio', duration: 30, calories: 320, time: '07:00 AM', icon: '🏃' },
-    { id: 2, name: 'Full-Body Dumbbell HIIT', category: 'Strength', duration: 40, calories: 410, time: '11:30 AM', icon: '⚡' }
-  ],
-  timeline: [
-    { id: 1, time: '07:00 AM', type: 'workout', title: 'Morning Outdoor Run', description: '30 mins • Cardio', stat: '+320 kcal', icon: '🏃' },
-    { id: 2, time: '08:15 AM', type: 'meal', title: 'Breakfast Logged', description: 'Greek Yogurt with Blueberries', stat: '+340 kcal', icon: '🥣' },
-    { id: 3, time: '09:30 AM', type: 'water', title: 'Hydration Intake', description: 'Morning hydration boost', stat: '+500 ml', icon: '💧' },
-    { id: 4, time: '11:30 AM', type: 'workout', title: 'Full-Body Dumbbell HIIT', description: '40 mins • Strength', stat: '+410 kcal', icon: '⚡' },
-    { id: 5, time: '01:00 PM', type: 'meal', title: 'Lunch Logged', description: 'Grilled Chicken & Quinoa Bowl', stat: '+620 kcal', icon: '🥗' },
-    { id: 6, time: '02:45 PM', type: 'water', title: 'Hydration Intake', description: 'Afternoon hydration', stat: '+500 ml', icon: '💧' },
-    { id: 7, time: '04:30 PM', type: 'steps', title: 'Step Milestone', description: 'Logged afternoon walk', stat: '+2,500 steps', icon: '👟' },
-    { id: 8, time: '05:15 PM', type: 'water', title: 'Hydration Intake', description: 'Post-walk refresh', stat: '+250 ml', icon: '💧' }
-  ],
-  customWorkouts: [
-    {
-      id: 901,
-      name: 'Quick Morning Core Burn',
-      category: 'HIIT',
-      difficulty: 'Intermediate',
-      equipment: 'No equipment',
-      duration: 15,
-      calories: 160,
-      icon: '⚡',
-      desc: 'Fast bodyweight core blast to energize your morning.',
-      exercises: [
-        { name: 'Jumping Jacks', duration: 30, rest: 15, equipment: 'None', instructions: 'High intensity arm and foot extensions.' },
-        { name: 'Plank Hold', duration: 40, rest: 20, equipment: 'None', instructions: 'Tighten abs, align back and glutes.' },
-        { name: 'Mountain Climbers', duration: 30, rest: 15, equipment: 'None', instructions: 'Alternate knees toward chest rapidly.' },
-        { name: 'Bicycle Crunches', duration: 30, rest: 15, equipment: 'None', instructions: 'Rotate opposite elbow to knee.' }
-      ]
-    }
-  ],
+  meals: [],
+  workouts: [],
+  timeline: [],
+  customWorkouts: [],
   dailyHistory: {},
-  weeklyHistory: [
-    { day: 'Mon', calories: 2150, steps: 10200, water: 2500, activeMins: 50 },
-    { day: 'Tue', calories: 1980, steps: 8900, water: 2200, activeMins: 40 },
-    { day: 'Wed', calories: 2400, steps: 11400, water: 2800, activeMins: 60 },
-    { day: 'Thu', calories: 1850, steps: 7800, water: 2000, activeMins: 35 },
-    { day: 'Fri', calories: 2300, steps: 10800, water: 2600, activeMins: 55 },
-    { day: 'Sat', calories: 2650, steps: 13200, water: 3000, activeMins: 70 },
-    { day: 'Sun (Today)', calories: 1480, steps: 7650, water: 1750, activeMins: 35 }
-  ]
+  weeklyHistory: []
 };
 
 class PulseStore {
@@ -89,7 +47,8 @@ class PulseStore {
       workouts: [],
       customWorkouts: [],
       mealsByDate: {},
-      customFoods: []
+      customFoods: [],
+      offline: false
     };
     this.initStreakState();
     this.applyAccent();
@@ -101,12 +60,229 @@ class PulseStore {
     return Boolean(this.remote && this.remote.active);
   }
 
-  setupAuthSync() {
-    window.addEventListener('pulse:auth-changed', (e) => {
-      const user = e.detail ? e.detail.user : null;
-      this.handleAuthChange(user);
-    });
+  isOfflineAccountMode() {
+    return Boolean(this.remote && this.remote.active && this.remote.offline);
+  }
 
+  getRemoteUserId() {
+    return this.remote && this.remote.active && this.remote.user ? String(this.remote.user.id) : null;
+  }
+
+  canSendDirectToServer() {
+    if (!this.remote.active || this.remote.offline || !window.PulseAPI) return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+    if (window.PulseAuth && typeof window.PulseAuth.isServerVerified === 'function') {
+      return window.PulseAuth.isServerVerified();
+    }
+    return true;
+  }
+
+  async hasQueuedOps(userId) {
+    if (!window.PulseOfflineDB || !userId) return false;
+    const counts = await window.PulseOfflineDB.getQueueCounts(userId);
+    return counts.total > 0;
+  }
+
+  isTransientNetworkError(err) {
+    if (!err) return true;
+    const status = Number(err.status || 0);
+    return status === 0 || status === 408 || status === 429 || status >= 500;
+  }
+
+  ensureRemoteActivity(dateStr) {
+    const targetDate = dateStr || this.getTodayDateString();
+    if (!this.remote.activityByDate[targetDate]) {
+      this.remote.activityByDate[targetDate] = {
+        date: targetDate,
+        isToday: targetDate === this.getTodayDateString(),
+        isEmpty: false,
+        calories: 0,
+        steps: 0,
+        water: 0,
+        activeMins: 0,
+        workouts: [],
+        meals: [],
+        timeline: []
+      };
+    }
+    const act = this.remote.activityByDate[targetDate];
+    if (!Array.isArray(act.timeline)) act.timeline = [];
+    // Clear cached goalSummary so getGoalSummary() recomputes dynamically from updated totals
+    delete act.goalSummary;
+    return act;
+  }
+
+  prependRemoteTimeline(dateStr, entry) {
+    const act = this.ensureRemoteActivity(dateStr);
+    const newEntry = {
+      id: entry.id || `local_tl_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`,
+      type: entry.type || 'activity',
+      title: entry.title || 'Logged Activity',
+      description: entry.description || '',
+      stat: entry.stat || '',
+      icon: entry.icon || '⚡',
+      time: entry.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      timestamp: Date.now()
+    };
+    act.timeline.unshift(newEntry);
+    return newEntry;
+  }
+
+  updateRemoteStreakLocal(dateStr) {
+    if (!this.remote.profile) {
+      this.remote.profile = { name: '', streak: 0, lastExerciseDate: null, accent: 'emerald' };
+    }
+    const prevDate = this.remote.profile.lastExerciseDate;
+    let streakUpdated = false;
+    let streak = Number(this.remote.profile.streak || 0);
+
+    if (!prevDate) {
+      streak = 1;
+      streakUpdated = true;
+      this.remote.profile.lastExerciseDate = dateStr;
+    } else if (prevDate !== dateStr) {
+      const curr = new Date(dateStr + 'T00:00:00');
+      const prev = new Date(prevDate + 'T00:00:00');
+      const diffDays = Math.round((curr - prev) / (1000 * 60 * 60 * 24));
+      if (diffDays === 1) {
+        streak += 1;
+        streakUpdated = true;
+        this.remote.profile.lastExerciseDate = dateStr;
+      } else if (diffDays > 1) {
+        streak = 1;
+        streakUpdated = true;
+        this.remote.profile.lastExerciseDate = dateStr;
+      }
+    } else if (streak === 0) {
+      streak = 1;
+      streakUpdated = true;
+    }
+
+    this.remote.profile.streak = streak;
+    this.updateStreakUI(streakUpdated);
+    return { streak, streakUpdated, lastExerciseDate: this.remote.profile.lastExerciseDate };
+  }
+
+  async persistRemoteCache(keys = null) {
+    const uid = this.getRemoteUserId();
+    if (!uid || !window.PulseOfflineDB) return;
+    try {
+      const entries = [];
+      const want = (k) => !keys || keys.includes(k);
+      if (want('profile') && this.remote.profile) entries.push(['profile', this.remote.profile]);
+      if (want('settings') && this.remote.settings) entries.push(['settings', this.remote.settings]);
+      if (want('goals') && this.remote.goals) entries.push(['goals', this.remote.goals]);
+      if (want('workouts')) entries.push(['workouts', this.remote.workouts || []]);
+      if (want('customWorkouts')) entries.push(['customWorkouts', this.remote.customWorkouts || []]);
+      if (want('customFoods')) entries.push(['customFoods', this.remote.customFoods || []]);
+
+      if (want('activityByDate')) {
+        for (const [dKey, act] of Object.entries(this.remote.activityByDate || {})) {
+          entries.push([`activity:${dKey}`, act]);
+        }
+      }
+      if (want('comparisons')) {
+        for (const [pKey, cmp] of Object.entries(this.remote.comparisons || {})) {
+          entries.push([`comparison:${pKey}`, cmp]);
+        }
+      }
+      if (want('mealsByDate')) {
+        for (const [dKey, meals] of Object.entries(this.remote.mealsByDate || {})) {
+          entries.push([`meals:${dKey}`, meals]);
+        }
+      }
+
+      if (entries.length > 0) {
+        await window.PulseOfflineDB.setCacheBatch(uid, entries);
+      }
+    } catch (err) {
+      console.warn('[PulseStore] Failed to persist offline cache:', err.message);
+    }
+  }
+
+  async hydrateFromOfflineCache(userId) {
+    if (!userId || !window.PulseOfflineDB) return false;
+    try {
+      const cache = await window.PulseOfflineDB.getAllCacheForUser(userId);
+      if (!cache || Object.keys(cache).length === 0) return false;
+
+      if (this.getRemoteUserId() !== String(userId)) return false;
+
+      if (cache.profile) this.remote.profile = { ...this.remote.profile, ...cache.profile };
+      if (cache.settings) this.remote.settings = { ...this.remote.settings, ...cache.settings };
+      if (cache.goals) this.remote.goals = { ...this.remote.goals, ...cache.goals };
+      if (Array.isArray(cache.workouts)) this.remote.workouts = cache.workouts;
+      if (Array.isArray(cache.customWorkouts)) this.remote.customWorkouts = cache.customWorkouts;
+      if (Array.isArray(cache.customFoods)) this.remote.customFoods = cache.customFoods;
+
+      for (const [k, val] of Object.entries(cache)) {
+        if (k.startsWith('activity:') && val) {
+          this.remote.activityByDate[k.slice('activity:'.length)] = val;
+        } else if (k.startsWith('comparison:') && val) {
+          this.remote.comparisons[k.slice('comparison:'.length)] = val;
+        } else if (k.startsWith('meals:') && Array.isArray(val)) {
+          this.remote.mealsByDate[k.slice('meals:'.length)] = val;
+        }
+      }
+
+      this.applyAccent();
+      this.updateStreakUI(false);
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'offline-cache' } }));
+      return true;
+    } catch (err) {
+      console.warn('[PulseStore] Failed to hydrate offline cache:', err.message);
+      return false;
+    }
+  }
+
+  replaceTempId(entityType, tempId, serverRecord) {
+    if (!tempId || !serverRecord || serverRecord.id === undefined) return;
+    const oldId = String(tempId);
+    const newId = serverRecord.id;
+
+    if (entityType === 'workout') {
+      const idx = (this.remote.workouts || []).findIndex(w => String(w.id) === oldId);
+      if (idx !== -1) this.remote.workouts[idx] = { ...this.remote.workouts[idx], ...serverRecord, id: newId };
+      this.persistRemoteCache(['workouts']);
+    } else if (entityType === 'customWorkout') {
+      const idx = (this.remote.customWorkouts || []).findIndex(w => String(w.id) === oldId);
+      if (idx !== -1) this.remote.customWorkouts[idx] = { ...this.remote.customWorkouts[idx], ...serverRecord, id: newId };
+      this.persistRemoteCache(['customWorkouts']);
+    } else if (entityType === 'meal') {
+      for (const dateKey of Object.keys(this.remote.mealsByDate || {})) {
+        const arr = this.remote.mealsByDate[dateKey];
+        if (!Array.isArray(arr)) continue;
+        const idx = arr.findIndex(m => String(m.id) === oldId);
+        if (idx !== -1) {
+          arr[idx] = { ...arr[idx], ...serverRecord, id: newId };
+        }
+      }
+      this.persistRemoteCache(['mealsByDate']);
+    }
+  }
+
+  async enqueueOfflineOp({ type, payload, tempId = null, targetTempId = null, operationId = null, lastError = null }) {
+    const uid = this.getRemoteUserId();
+    if (!uid) throw new Error('Cannot queue this change because the active account could not be identified.');
+    if (!window.PulseOfflineDB) throw new Error('Offline storage is unavailable. This change could not be queued safely.');
+    const op = await window.PulseOfflineDB.enqueueOperation({
+      operationId: operationId || window.PulseOfflineDB.generateUUID(),
+      userId: uid,
+      type,
+      payload,
+      tempId,
+      targetTempId,
+      lastError
+    });
+    if (window.PulseSync) {
+      await window.PulseSync.refreshStatusUI();
+    }
+    return op;
+  }
+
+  setupAuthSync() {
+    // PulseAuth notifies subscribers from updateAuthUI(). Listening to both
+    // this callback and pulse:auth-changed duplicated cache hydration and API syncs.
     if (window.PulseAuth && typeof window.PulseAuth.onAuthStateChanged === 'function') {
       window.PulseAuth.onAuthStateChanged((user) => {
         this.handleAuthChange(user);
@@ -116,8 +292,10 @@ class PulseStore {
 
   async handleAuthChange(user) {
     if (user && user.id) {
-      const userChanged = !this.remote.user || this.remote.user.id !== user.id;
+      const uid = String(user.id);
+      const userChanged = !this.remote.user || String(this.remote.user.id) !== uid;
       this.remote.active = true;
+      this.remote.offline = Boolean(user.offline);
       this.remote.user = user;
       this.remote.profile = user.profile ? { ...user.profile } : { name: user.displayName, streak: 0, accent: 'emerald' };
       this.remote.settings = user.settings ? { ...user.settings } : { accentTheme: 'emerald', measurementSystem: 'metric', notificationsEnabled: true };
@@ -132,12 +310,31 @@ class PulseStore {
       }
       this.applyAccent();
       this.updateStreakUI(false);
+
+      // Hydrate account-isolated cached data immediately so offline refreshes work seamlessly
+      await this.hydrateFromOfflineCache(uid);
+
+      if (this.remote.offline) {
+        if (window.PulseSync) await window.PulseSync.refreshStatusUI('offline');
+        return;
+      }
+
+      // If this account has pending offline operations, do not overwrite local cache before sync finishes
+      if (await this.hasQueuedOps(uid)) {
+        if (window.PulseSync) {
+          window.PulseSync.syncNow({ manual: false });
+        }
+        return;
+      }
+
       await this.syncFromBackend();
     } else if (this.remote.active) {
       this.remote = {
         active: false,
+        offline: false,
         user: null,
         profile: null,
+        settings: null,
         goals: null,
         activityByDate: {},
         comparisons: {},
@@ -148,12 +345,14 @@ class PulseStore {
       };
       this.applyAccent();
       this.updateStreakUI(false);
+      if (window.PulseSync) window.PulseSync.refreshStatusUI();
       window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'logout' } }));
     }
   }
 
   async syncFromBackend(dateStr) {
-    if (!window.PulseAPI || !this.remote.active) return;
+    if (!window.PulseAPI || !this.remote.active || this.remote.offline) return;
+    const uid = this.getRemoteUserId();
     const targetDate = dateStr || this.getTodayDateString();
     try {
       const [activityData, cmp7, workouts, customWorkouts, mealsRes, customFoods] = await Promise.all([
@@ -164,6 +363,20 @@ class PulseStore {
         window.PulseAPI.getMeals(targetDate),
         window.PulseAPI.getCustomFoods()
       ]);
+
+      // Bail out cleanly if user logged out or switched accounts mid-fetch
+      if (this.getRemoteUserId() !== uid) return;
+
+      const gotAny = Boolean(activityData || cmp7 || Array.isArray(workouts) || Array.isArray(customWorkouts) || mealsRes || Array.isArray(customFoods));
+      if (!gotAny) {
+        if (window.PulseSync) await window.PulseSync.markOffline();
+        return;
+      }
+
+      // Guard: if pending ops accumulated during fetch, do not overwrite local optimistic cache yet
+      if (await this.hasQueuedOps(uid)) {
+        return;
+      }
 
       if (activityData) {
         this.remote.activityByDate[targetDate] = activityData;
@@ -187,21 +400,28 @@ class PulseStore {
         this.remote.customFoods = customFoods;
       }
 
+      await this.persistRemoteCache();
+      if (window.PulseOfflineDB) await window.PulseOfflineDB.touchLastSynced(uid);
+      if (window.PulseSync) await window.PulseSync.markReachable();
+
       this.applyAccent();
       this.updateStreakUI(false);
       window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { date: targetDate, source: 'backend' } }));
     } catch (e) {
       console.warn('[PulseStore] Backend sync failed:', e.message);
+      if (window.PulseSync) await window.PulseSync.markOffline();
     }
   }
 
   async fetchActivityForDate(dateStr) {
-    if (!this.remote.active || !window.PulseAPI) return this.getActivityForDate(dateStr);
+    if (!this.remote.active || this.remote.offline || !window.PulseAPI) return this.getActivityForDate(dateStr);
+    const uid = this.getRemoteUserId();
     const data = await window.PulseAPI.getActivity(dateStr);
-    if (data) {
+    if (data && this.getRemoteUserId() === uid) {
       this.remote.activityByDate[dateStr] = data;
       if (data.profile) this.remote.profile = { ...this.remote.profile, ...data.profile };
       if (data.goals) this.remote.goals = { ...this.remote.goals, ...data.goals };
+      await this.persistRemoteCache(['activityByDate', 'profile', 'goals']);
       window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { date: dateStr, source: 'backend' } }));
       return data;
     }
@@ -209,10 +429,12 @@ class PulseStore {
   }
 
   async fetchComparison(period = '7d') {
-    if (!this.remote.active || !window.PulseAPI) return this.getComparison(period);
+    if (!this.remote.active || this.remote.offline || !window.PulseAPI) return this.getComparison(period);
+    const uid = this.getRemoteUserId();
     const data = await window.PulseAPI.getComparison(period);
-    if (data) {
+    if (data && this.getRemoteUserId() === uid) {
       this.remote.comparisons[period] = data;
+      await this.persistRemoteCache(['comparisons']);
       window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { period, source: 'comparison' } }));
       return data;
     }
@@ -220,79 +442,39 @@ class PulseStore {
   }
 
   load() {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed && parsed.profile && (parsed.profile.name === 'Alex Rivera' || !parsed.profile.name)) {
-          parsed.profile.name = 'Munna';
-        }
-        // Ensure new Phase 2 collections exist
-        if (!parsed.timeline || !Array.isArray(parsed.timeline)) {
-          parsed.timeline = JSON.parse(JSON.stringify(DEFAULT_DATA.timeline));
-        }
-        if (!parsed.dailyHistory || typeof parsed.dailyHistory !== 'object') {
-          parsed.dailyHistory = {};
-        }
-        if (!parsed.customWorkouts || !Array.isArray(parsed.customWorkouts)) {
-          parsed.customWorkouts = JSON.parse(JSON.stringify(DEFAULT_DATA.customWorkouts));
-        }
-        this.seedHistoryIfEmpty(parsed);
-        this.save(parsed);
-        return parsed;
+  try {
+    // Preserve existing local data. Never clear STORAGE_KEY automatically;
+    // older versions may contain real user-entered profile and activity records.
+
+    const stored = localStorage.getItem(STORAGE_KEY);
+
+    if (stored) {
+      const parsed = JSON.parse(stored);
+
+      if (!parsed.timeline || !Array.isArray(parsed.timeline)) {
+        parsed.timeline = [];
       }
-    } catch (e) {
-      console.warn('Could not read from localStorage, using default data', e);
+
+      if (!parsed.dailyHistory || typeof parsed.dailyHistory !== 'object') {
+        parsed.dailyHistory = {};
+      }
+
+      if (!parsed.customWorkouts || !Array.isArray(parsed.customWorkouts)) {
+        parsed.customWorkouts = [];
+      }
+
+      this.save(parsed);
+      return parsed;
     }
-    const fresh = JSON.parse(JSON.stringify(DEFAULT_DATA));
-    this.seedHistoryIfEmpty(fresh);
-    this.save(fresh);
-    return fresh;
+  } catch (e) {
+    console.warn('Could not read from localStorage, using default data', e);
   }
 
-  // Generate realistic historical days for past 14 days if history is empty
-  seedHistoryIfEmpty(data) {
-    if (!data.dailyHistory) data.dailyHistory = {};
-    const today = new Date();
-    
-    // Check if we already have historical days
-    if (Object.keys(data.dailyHistory).length >= 7) return;
+  const fresh = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  this.save(fresh);
+  return fresh;
+}
 
-    // Past 14 days template
-    for (let i = 1; i <= 14; i++) {
-      const d = new Date(today);
-      d.setDate(today.getDate() - i);
-      const dateKey = d.toISOString().split('T')[0];
-      
-      if (!data.dailyHistory[dateKey]) {
-        // Varying realistic baseline data based on day of week
-        const isWeekend = d.getDay() === 0 || d.getDay() === 6;
-        const cal = isWeekend ? 2450 - (i * 15) : 2100 - (i * 20);
-        const steps = isWeekend ? 11800 - (i * 70) : 9400 - (i * 80);
-        const water = isWeekend ? 2800 : 2300;
-        const mins = isWeekend ? 60 : 45;
-
-        data.dailyHistory[dateKey] = {
-          date: dateKey,
-          calories: Math.max(1200, cal),
-          steps: Math.max(5000, steps),
-          water: Math.max(1500, water),
-          activeMins: Math.max(25, mins),
-          workouts: [
-            { id: 100 + i, name: isWeekend ? 'Long Weekend Run' : 'Strength Circuit', category: isWeekend ? 'Cardio' : 'Strength', duration: mins, calories: Math.round(cal * 0.2), time: '08:00 AM', icon: isWeekend ? '🏃' : '⚡' }
-          ],
-          meals: [
-            { id: 200 + i, name: 'Healthy Protein Bowl', type: 'Lunch', calories: 650, time: '01:00 PM' }
-          ],
-          timeline: [
-            { id: 300 + i, time: '08:00 AM', type: 'workout', title: isWeekend ? 'Long Weekend Run' : 'Strength Circuit', description: `${mins} mins workout`, stat: `+${Math.round(cal * 0.2)} kcal`, icon: isWeekend ? '🏃' : '⚡' },
-            { id: 400 + i, time: '11:00 AM', type: 'water', title: 'Hydration Intake', description: 'Post-workout hydration', stat: '+500 ml', icon: '💧' },
-            { id: 500 + i, time: '04:00 PM', type: 'steps', title: 'Daily Steps', description: 'Walking activity', stat: `+${steps.toLocaleString()} steps`, icon: '👟' }
-          ]
-        };
-      }
-    }
-  }
 
   getTodayDateString() {
     const now = new Date();
@@ -312,20 +494,18 @@ class PulseStore {
   }
 
   initStreakState() {
-    if (!this.data.profile) {
-      this.data.profile = { name: 'Munna', streak: 6, accent: 'emerald' };
-    }
-    if (typeof this.data.profile.streak !== 'number') {
-      this.data.profile.streak = 6;
-    }
-    // If lastExerciseDate is not recorded yet, initialize to yesterday
-    // so completing an exercise today will advance streak 6 -> 7!
-    if (!this.data.profile.lastExerciseDate) {
-      this.data.profile.lastExerciseDate = this.getYesterdayDateString();
-      this.save();
-    }
+  if (!this.data.profile) {
+    this.data.profile = { name: '', streak: 0, lastExerciseDate: null, accent: 'emerald' };
   }
 
+  if (typeof this.data.profile.streak !== 'number') {
+    this.data.profile.streak = 0;
+  }
+
+  if (!this.data.profile.lastExerciseDate) {
+    this.data.profile.lastExerciseDate = null;
+  }
+}
   setupStreakListeners() {
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => this.updateStreakUI());
@@ -350,13 +530,18 @@ class PulseStore {
     let updated = false;
 
     if (!this.data.profile) {
-      this.data.profile = { name: 'Munna', streak: 6, accent: 'emerald' };
-    }
+  this.data.profile = {
+    name: '',
+    streak: 0,
+    lastExerciseDate: null,
+    accent: 'emerald'
+  };
+}
 
     const lastDate = this.data.profile.lastExerciseDate;
 
     if (!lastDate) {
-      this.data.profile.streak = (this.data.profile.streak || 6) + 1;
+      this.data.profile.streak = (this.data.profile.streak || 0) + 1;
       this.data.profile.lastExerciseDate = todayStr;
       updated = true;
     } else if (lastDate !== todayStr) {
@@ -367,7 +552,7 @@ class PulseStore {
 
       if (diffDays <= 1) {
         // Consecutive day (yesterday -> today): advance streak!
-        this.data.profile.streak = (this.data.profile.streak || 6) + 1;
+        this.data.profile.streak = (this.data.profile.streak || 0) + 1;
         updated = true;
       } else {
         // Gap of > 1 day: restarted
@@ -843,11 +1028,45 @@ class PulseStore {
 
   // Quick Water Logging
   async addWater(amountMl, dateStr) {
-    if (this.remote.active && window.PulseAPI) {
+    if (this.remote.active) {
       const targetDate = dateStr || this.getTodayDateString();
-      await window.PulseAPI.addWater(amountMl, targetDate);
-      const updated = await this.fetchActivityForDate(targetDate);
-      return updated ? updated.water : 0;
+      const uid = this.getRemoteUserId();
+      const operationId = window.PulseOfflineDB ? window.PulseOfflineDB.generateUUID() : null;
+
+      if (this.canSendDirectToServer() && !(await this.hasQueuedOps(uid))) {
+        try {
+          await window.PulseAPI.addWater(amountMl, targetDate, operationId);
+          const updated = await this.fetchActivityForDate(targetDate);
+          return updated ? updated.water : 0;
+        } catch (err) {
+          if (err && Number(err.status) === 401) {
+            await this.enqueueOfflineOp({ type: 'water.add', operationId, payload: { amount: amountMl, date: targetDate }, lastError: 'Session expired.' });
+            throw err;
+          }
+          if (!this.isTransientNetworkError(err)) throw err;
+          if (window.PulseSync) await window.PulseSync.markOffline();
+        }
+      }
+
+      // Save the operation durably before applying the optimistic state change.
+      await this.enqueueOfflineOp({
+        type: 'water.add',
+        operationId,
+        payload: { amount: amountMl, date: targetDate }
+      });
+      const act = this.ensureRemoteActivity(targetDate);
+      act.water = Math.max(0, Number(act.water || 0) + Number(amountMl));
+      act.isEmpty = false;
+      this.prependRemoteTimeline(targetDate, {
+        type: 'water',
+        title: 'Water Intake Logged',
+        description: `Hydration boost of +${amountMl} ml (saved locally)`,
+        stat: `+${amountMl} ml`,
+        icon: '💧'
+      });
+      await this.persistRemoteCache(['activityByDate']);
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { date: targetDate, source: 'offline-water' } }));
+      return act.water;
     }
 
     this.data.today.water = Math.max(0, this.data.today.water + amountMl);
@@ -864,11 +1083,47 @@ class PulseStore {
 
   // Quick Steps Logging
   async addSteps(steps, dateStr) {
-    if (this.remote.active && window.PulseAPI) {
+    if (this.remote.active) {
       const targetDate = dateStr || this.getTodayDateString();
-      await window.PulseAPI.addSteps(steps, targetDate);
-      const updated = await this.fetchActivityForDate(targetDate);
-      return updated;
+      const uid = this.getRemoteUserId();
+      const operationId = window.PulseOfflineDB ? window.PulseOfflineDB.generateUUID() : null;
+
+      if (this.canSendDirectToServer() && !(await this.hasQueuedOps(uid))) {
+        try {
+          await window.PulseAPI.addSteps(steps, targetDate, operationId);
+          const updated = await this.fetchActivityForDate(targetDate);
+          return updated;
+        } catch (err) {
+          if (err && Number(err.status) === 401) {
+            await this.enqueueOfflineOp({ type: 'steps.add', operationId, payload: { steps, date: targetDate }, lastError: 'Session expired.' });
+            throw err;
+          }
+          if (!this.isTransientNetworkError(err)) throw err;
+          if (window.PulseSync) await window.PulseSync.markOffline();
+        }
+      }
+
+      const burned = Math.round(steps * 0.04);
+      // Save the operation durably before applying the optimistic state change.
+      await this.enqueueOfflineOp({
+        type: 'steps.add',
+        operationId,
+        payload: { steps, date: targetDate }
+      });
+      const act = this.ensureRemoteActivity(targetDate);
+      act.steps = Number(act.steps || 0) + Number(steps);
+      act.calories = Number(act.calories || 0) + burned;
+      act.isEmpty = false;
+      this.prependRemoteTimeline(targetDate, {
+        type: 'steps',
+        title: 'Steps Logged',
+        description: `Active walking session (+${burned} kcal burned, saved locally)`,
+        stat: `+${Number(steps).toLocaleString()} steps`,
+        icon: '👟'
+      });
+      await this.persistRemoteCache(['activityByDate']);
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { date: targetDate, source: 'offline-steps' } }));
+      return act;
     }
 
     this.data.today.steps += steps;
@@ -887,9 +1142,11 @@ class PulseStore {
 
   // Add a Workout
   async addWorkout(workout, dateStr) {
-    if (this.remote.active && window.PulseAPI) {
+    if (this.remote.active) {
       const targetDate = dateStr || this.getTodayDateString();
-      const res = await window.PulseAPI.addWorkout({
+      const uid = this.getRemoteUserId();
+      const operationId = window.PulseOfflineDB ? window.PulseOfflineDB.generateUUID() : null;
+      const payload = {
         name: workout.name || 'Custom Session',
         category: workout.category || 'Fitness',
         duration: parseInt(workout.duration, 10) || 20,
@@ -898,26 +1155,78 @@ class PulseStore {
         notes: workout.notes || undefined,
         exercises: workout.exercises || undefined,
         date: targetDate
-      });
-      if (res && res.success && res.data) {
-        if (this.remote.profile && typeof res.streak === 'number') {
-          this.remote.profile.streak = res.streak;
-          this.remote.profile.lastExerciseDate = res.lastExerciseDate;
-          this.updateStreakUI(Boolean(res.streakUpdated));
+      };
+
+      if (this.canSendDirectToServer() && !(await this.hasQueuedOps(uid))) {
+        try {
+          const res = await window.PulseAPI.addWorkout(payload, operationId);
+          if (res && res.success && res.data) {
+            if (this.remote.profile && typeof res.streak === 'number') {
+              this.remote.profile.streak = res.streak;
+              this.remote.profile.lastExerciseDate = res.lastExerciseDate;
+              this.updateStreakUI(Boolean(res.streakUpdated));
+            }
+            const [updatedList] = await Promise.all([
+              window.PulseAPI.getWorkouts({ limit: 100 }),
+              this.fetchActivityForDate(targetDate)
+            ]);
+            if (Array.isArray(updatedList)) this.remote.workouts = updatedList;
+            await this.persistRemoteCache(['workouts', 'profile']);
+            window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'workout-add' } }));
+            return {
+              ...res.data,
+              streakUpdated: res.streakUpdated,
+              streak: res.streak
+            };
+          }
+          return null;
+        } catch (err) {
+          if (err && Number(err.status) === 401) {
+            const tempId = window.PulseOfflineDB ? window.PulseOfflineDB.createTempId() : `local_${Date.now()}`;
+            await this.enqueueOfflineOp({ type: 'workout.add', operationId, tempId, payload, lastError: 'Session expired.' });
+            throw err;
+          }
+          if (!this.isTransientNetworkError(err)) throw err;
+          if (window.PulseSync) await window.PulseSync.markOffline();
         }
-        const [updatedList] = await Promise.all([
-          window.PulseAPI.getWorkouts({ limit: 100 }),
-          this.fetchActivityForDate(targetDate)
-        ]);
-        if (Array.isArray(updatedList)) this.remote.workouts = updatedList;
-        window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'workout-add' } }));
-        return {
-          ...res.data,
-          streakUpdated: res.streakUpdated,
-          streak: res.streak
-        };
       }
-      return null;
+
+      const tempId = window.PulseOfflineDB ? window.PulseOfflineDB.createTempId() : `local_${Date.now()}`;
+      const newEntry = {
+        id: tempId,
+        ...payload,
+        time: workout.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        pendingSync: true
+      };
+      // Save the operation durably before applying the optimistic state change.
+      await this.enqueueOfflineOp({
+        type: 'workout.add',
+        operationId,
+        tempId,
+        payload
+      });
+      if (!Array.isArray(this.remote.workouts)) this.remote.workouts = [];
+      this.remote.workouts.unshift(newEntry);
+
+      const act = this.ensureRemoteActivity(targetDate);
+      act.calories = Number(act.calories || 0) + newEntry.calories;
+      act.activeMins = Number(act.activeMins || 0) + newEntry.duration;
+      act.isEmpty = false;
+      this.prependRemoteTimeline(targetDate, {
+        type: 'workout',
+        title: newEntry.name,
+        description: `${newEntry.duration} mins • ${newEntry.category} (saved locally)`,
+        stat: `+${newEntry.calories} kcal`,
+        icon: newEntry.icon
+      });
+      const streakRes = this.updateRemoteStreakLocal(targetDate);
+      await this.persistRemoteCache(['workouts', 'activityByDate', 'profile']);
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'offline-workout-add' } }));
+      return {
+        ...newEntry,
+        streakUpdated: streakRes.streakUpdated,
+        streak: streakRes.streak
+      };
     }
 
     const newEntry = {
@@ -951,13 +1260,15 @@ class PulseStore {
   // Fetch meals for a specific date (Phase 6 MySQL)
   async fetchMealsForDate(dateStr) {
     const targetDate = dateStr || this.getTodayDateString();
-    if (!this.remote.active || !window.PulseAPI) {
-      return this.getActivityForDate(targetDate).meals || [];
+    if (!this.remote.active || this.remote.offline || !window.PulseAPI) {
+      return this.getMealsForDate(targetDate);
     }
+    const uid = this.getRemoteUserId();
     const res = await window.PulseAPI.getMeals(targetDate);
-    if (res && Array.isArray(res.data)) {
+    if (res && Array.isArray(res.data) && this.getRemoteUserId() === uid) {
       this.remote.mealsByDate[targetDate] = res.data;
       if (res.goals) this.remote.goals = { ...this.remote.goals, ...res.goals };
+      await this.persistRemoteCache(['mealsByDate', 'goals']);
       window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { date: targetDate, source: 'meals' } }));
       return res.data;
     }
@@ -974,9 +1285,11 @@ class PulseStore {
 
   // Add a Meal
   async addMeal(meal) {
-    if (this.remote.active && window.PulseAPI) {
+    if (this.remote.active) {
       const targetDate = meal.date || this.getTodayDateString();
-      const res = await window.PulseAPI.addMeal({
+      const uid = this.getRemoteUserId();
+      const operationId = window.PulseOfflineDB ? window.PulseOfflineDB.generateUUID() : null;
+      const payload = {
         name: meal.name,
         type: meal.type,
         date: targetDate,
@@ -986,12 +1299,53 @@ class PulseStore {
         protein: Number(meal.protein) || 0,
         carbs: Number(meal.carbs) || 0,
         fat: Number(meal.fat) || 0
+      };
+
+      if (this.canSendDirectToServer() && !(await this.hasQueuedOps(uid))) {
+        try {
+          const res = await window.PulseAPI.addMeal(payload, operationId);
+          await Promise.all([
+            this.fetchMealsForDate(targetDate),
+            this.fetchActivityForDate(targetDate)
+          ]);
+          return res && res.data ? res.data : null;
+        } catch (err) {
+          if (err && Number(err.status) === 401) {
+            const tempId = window.PulseOfflineDB ? window.PulseOfflineDB.createTempId() : `local_${Date.now()}`;
+            await this.enqueueOfflineOp({ type: 'meal.add', operationId, tempId, payload, lastError: 'Session expired.' });
+            throw err;
+          }
+          if (!this.isTransientNetworkError(err)) throw err;
+          if (window.PulseSync) await window.PulseSync.markOffline();
+        }
+      }
+
+      const tempId = window.PulseOfflineDB ? window.PulseOfflineDB.createTempId() : `local_${Date.now()}`;
+      const newEntry = {
+        id: tempId,
+        ...payload,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        pendingSync: true
+      };
+      // Save the operation durably before applying the optimistic state change.
+      await this.enqueueOfflineOp({
+        type: 'meal.add',
+        operationId,
+        tempId,
+        payload
       });
-      await Promise.all([
-        this.fetchMealsForDate(targetDate),
-        this.fetchActivityForDate(targetDate)
-      ]);
-      return res && res.data ? res.data : null;
+      if (!Array.isArray(this.remote.mealsByDate[targetDate])) this.remote.mealsByDate[targetDate] = [];
+      this.remote.mealsByDate[targetDate].unshift(newEntry);
+      this.prependRemoteTimeline(targetDate, {
+        type: 'meal',
+        title: `${newEntry.type}: ${newEntry.name}`,
+        description: `${Math.round(newEntry.protein)}g Protein • ${Math.round(newEntry.carbs)}g Carbs (saved locally)`,
+        stat: `+${Math.round(newEntry.calories)} kcal`,
+        icon: '🥣'
+      });
+      await this.persistRemoteCache(['mealsByDate', 'activityByDate']);
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { date: targetDate, source: 'offline-meal-add' } }));
+      return newEntry;
     }
 
     const newEntry = {
@@ -1021,9 +1375,12 @@ class PulseStore {
 
   // Edit / Update Meal
   async updateMeal(id, meal) {
-    if (this.remote.active && window.PulseAPI) {
+    if (this.remote.active) {
       const targetDate = meal.date || this.getTodayDateString();
-      const res = await window.PulseAPI.updateMeal(id, {
+      const uid = this.getRemoteUserId();
+      const operationId = window.PulseOfflineDB ? window.PulseOfflineDB.generateUUID() : null;
+      const isTemp = window.PulseOfflineDB && window.PulseOfflineDB.isTempId(String(id));
+      const payload = {
         name: meal.name,
         type: meal.type,
         date: targetDate,
@@ -1033,12 +1390,56 @@ class PulseStore {
         protein: Number(meal.protein) || 0,
         carbs: Number(meal.carbs) || 0,
         fat: Number(meal.fat) || 0
+      };
+
+      if (!isTemp && this.canSendDirectToServer() && !(await this.hasQueuedOps(uid))) {
+        try {
+          const res = await window.PulseAPI.updateMeal(id, payload, operationId);
+          await Promise.all([
+            this.fetchMealsForDate(targetDate),
+            this.fetchActivityForDate(targetDate)
+          ]);
+          return res && res.data ? res.data : null;
+        } catch (err) {
+          if (err && Number(err.status) === 401) {
+            await this.enqueueOfflineOp({ type: 'meal.edit', operationId, payload: { id: String(id), ...payload }, lastError: 'Session expired.' });
+            throw err;
+          }
+          if (!this.isTransientNetworkError(err)) throw err;
+          if (window.PulseSync) await window.PulseSync.markOffline();
+        }
+      }
+
+      await this.enqueueOfflineOp({
+        type: 'meal.edit',
+        operationId,
+        targetTempId: isTemp ? String(id) : null,
+        payload: { id: String(id), ...payload }
       });
-      await Promise.all([
-        this.fetchMealsForDate(targetDate),
-        this.fetchActivityForDate(targetDate)
-      ]);
-      return res && res.data ? res.data : null;
+      if (!Array.isArray(this.remote.mealsByDate[targetDate])) this.remote.mealsByDate[targetDate] = [];
+      let updatedEntry = null;
+      for (const dk of Object.keys(this.remote.mealsByDate)) {
+        const list = this.remote.mealsByDate[dk];
+        const idx = Array.isArray(list) ? list.findIndex(m => String(m.id) === String(id)) : -1;
+        if (idx !== -1) {
+          updatedEntry = { ...list[idx], ...payload, id: list[idx].id, pendingSync: true };
+          if (dk === targetDate) {
+            list[idx] = updatedEntry;
+          } else {
+            list.splice(idx, 1);
+            this.remote.mealsByDate[targetDate].unshift(updatedEntry);
+          }
+          break;
+        }
+      }
+      if (!updatedEntry) {
+        updatedEntry = { id: String(id), ...payload, pendingSync: true };
+        this.remote.mealsByDate[targetDate].unshift(updatedEntry);
+      }
+
+      await this.persistRemoteCache(['mealsByDate']);
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { date: targetDate, source: 'offline-meal-edit' } }));
+      return updatedEntry;
     }
 
     const idx = this.data.meals.findIndex(m => String(m.id) === String(id));
@@ -1062,13 +1463,41 @@ class PulseStore {
 
   // Delete Meal
   async deleteMeal(id, dateStr) {
-    if (this.remote.active && window.PulseAPI) {
+    if (this.remote.active) {
       const targetDate = dateStr || this.getTodayDateString();
-      await window.PulseAPI.deleteMeal(id);
-      await Promise.all([
-        this.fetchMealsForDate(targetDate),
-        this.fetchActivityForDate(targetDate)
-      ]);
+      const uid = this.getRemoteUserId();
+      const operationId = window.PulseOfflineDB ? window.PulseOfflineDB.generateUUID() : null;
+      const isTemp = window.PulseOfflineDB && window.PulseOfflineDB.isTempId(String(id));
+
+      if (!isTemp && this.canSendDirectToServer() && !(await this.hasQueuedOps(uid))) {
+        try {
+          await window.PulseAPI.deleteMeal(id, operationId);
+          await Promise.all([
+            this.fetchMealsForDate(targetDate),
+            this.fetchActivityForDate(targetDate)
+          ]);
+          return true;
+        } catch (err) {
+          if (err && Number(err.status) === 401) {
+            await this.enqueueOfflineOp({ type: 'meal.delete', operationId, payload: { id: String(id), date: targetDate }, lastError: 'Session expired.' });
+            throw err;
+          }
+          if (!this.isTransientNetworkError(err)) throw err;
+          if (window.PulseSync) await window.PulseSync.markOffline();
+        }
+      }
+
+      await this.enqueueOfflineOp({
+        type: 'meal.delete',
+        operationId,
+        targetTempId: isTemp ? String(id) : null,
+        payload: { id: String(id), date: targetDate }
+      });
+      if (Array.isArray(this.remote.mealsByDate[targetDate])) {
+        this.remote.mealsByDate[targetDate] = this.remote.mealsByDate[targetDate].filter(m => String(m.id) !== String(id));
+      }
+      await this.persistRemoteCache(['mealsByDate']);
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { date: targetDate, source: 'offline-meal-delete' } }));
       return true;
     }
     this.data.meals = this.data.meals.filter(m => String(m.id) !== String(id));
@@ -1081,22 +1510,75 @@ class PulseStore {
   }
 
   async saveCustomFoodRemote(food) {
-    if (!this.remote.active || !window.PulseAPI) return null;
-    const res = await window.PulseAPI.saveCustomFood(food);
-    const updated = await window.PulseAPI.getCustomFoods();
-    if (Array.isArray(updated)) this.remote.customFoods = updated;
-    return res && res.data ? res.data : null;
+    if (!this.remote.active) return null;
+    const uid = this.getRemoteUserId();
+    const operationId = window.PulseOfflineDB ? window.PulseOfflineDB.generateUUID() : null;
+
+    if (this.canSendDirectToServer() && !(await this.hasQueuedOps(uid))) {
+      try {
+        const res = await window.PulseAPI.saveCustomFood(food, operationId);
+        const updated = await window.PulseAPI.getCustomFoods();
+        if (Array.isArray(updated)) this.remote.customFoods = updated;
+        await this.persistRemoteCache(['customFoods']);
+        return res && res.data ? res.data : null;
+      } catch (err) {
+        if (err && Number(err.status) === 401) {
+          await this.enqueueOfflineOp({ type: 'customFood.save', operationId, payload: food, lastError: 'Session expired.' });
+          throw err;
+        }
+        if (!this.isTransientNetworkError(err)) throw err;
+        if (window.PulseSync) await window.PulseSync.markOffline();
+      }
+    }
+
+    if (!Array.isArray(this.remote.customFoods)) this.remote.customFoods = [];
+    const existingIdx = this.remote.customFoods.findIndex(f => String(f.name).toLowerCase() === String(food.name).toLowerCase());
+    const localFood = {
+      id: existingIdx >= 0 ? this.remote.customFoods[existingIdx].id : (window.PulseOfflineDB ? window.PulseOfflineDB.createTempId() : `local_${Date.now()}`),
+      ...food,
+      pendingSync: true
+    };
+    await this.enqueueOfflineOp({
+      type: 'customFood.save',
+      operationId,
+      payload: food
+    });
+    if (existingIdx >= 0) this.remote.customFoods[existingIdx] = localFood;
+    else this.remote.customFoods.unshift(localFood);
+    await this.persistRemoteCache(['customFoods']);
+    return localFood;
   }
 
   // Update Goals
   async updateGoals(goals) {
-    if (this.remote.active && window.PulseAPI) {
-      const res = await window.PulseAPI.updateGoals(goals);
-      if (res && res.goals) {
-        this.remote.goals = { ...this.remote.goals, ...res.goals };
-        window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'goals' } }));
+    if (this.remote.active) {
+      const uid = this.getRemoteUserId();
+      const operationId = window.PulseOfflineDB ? window.PulseOfflineDB.generateUUID() : null;
+
+      if (this.canSendDirectToServer() && !(await this.hasQueuedOps(uid))) {
+        try {
+          const res = await window.PulseAPI.updateGoals(goals, operationId);
+          if (res && res.goals) {
+            this.remote.goals = { ...this.remote.goals, ...res.goals };
+            await this.persistRemoteCache(['goals']);
+            window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'goals' } }));
+          }
+          return res;
+        } catch (err) {
+          if (err && Number(err.status) === 401) {
+            await this.enqueueOfflineOp({ type: 'goals.update', operationId, payload: goals, lastError: 'Session expired.' });
+            throw err;
+          }
+          if (!this.isTransientNetworkError(err)) throw err;
+          if (window.PulseSync) await window.PulseSync.markOffline();
+        }
       }
-      return res;
+
+      await this.enqueueOfflineOp({ type: 'goals.update', operationId, payload: goals });
+      this.remote.goals = { ...(this.remote.goals || {}), ...goals };
+      await this.persistRemoteCache(['goals']);
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'offline-goals' } }));
+      return { success: true, goals: this.remote.goals, queued: true };
     }
     this.data.goals = { ...this.data.goals, ...goals };
     this.save();
@@ -1105,27 +1587,47 @@ class PulseStore {
 
   // Update Profile & Accent
   async updateProfile(profile) {
-    if (this.remote.active && window.PulseAPI) {
+    if (this.remote.active) {
       let result = null;
       if (profile.accent !== undefined) {
-        const prefRes = await window.PulseAPI.updatePreferences({ accentTheme: profile.accent });
-        if (prefRes && prefRes.settings) {
-          this.remote.settings = { ...this.remote.settings, ...prefRes.settings };
-          this.remote.profile = { ...(this.remote.profile || {}), accent: prefRes.settings.accentTheme };
-        }
-        result = prefRes;
+        result = await this.updatePreferences({ accentTheme: profile.accent });
       }
       if (profile.name !== undefined || profile.displayName !== undefined || profile.age !== undefined || profile.heightCm !== undefined || profile.gender !== undefined) {
-        const profRes = await window.PulseAPI.updateProfile({
+        const payload = {
           displayName: profile.displayName ?? profile.name,
           age: profile.age,
           heightCm: profile.heightCm,
           gender: profile.gender
-        });
-        if (profRes && profRes.profile) {
-          this.remote.profile = { ...this.remote.profile, ...profRes.profile };
+        };
+        const uid = this.getRemoteUserId();
+        const operationId = window.PulseOfflineDB ? window.PulseOfflineDB.generateUUID() : null;
+
+        if (this.canSendDirectToServer() && !(await this.hasQueuedOps(uid))) {
+          try {
+            const profRes = await window.PulseAPI.updateProfile(payload, operationId);
+            if (profRes && profRes.profile) {
+              this.remote.profile = { ...this.remote.profile, ...profRes.profile };
+              await this.persistRemoteCache(['profile']);
+            }
+            result = profRes;
+          } catch (err) {
+            if (err && Number(err.status) === 401) {
+              await this.enqueueOfflineOp({ type: 'profile.update', operationId, payload, lastError: 'Session expired.' });
+              throw err;
+            }
+            if (!this.isTransientNetworkError(err)) throw err;
+            if (window.PulseSync) await window.PulseSync.markOffline();
+            await this.enqueueOfflineOp({ type: 'profile.update', operationId, payload });
+            this.remote.profile = { ...(this.remote.profile || {}), name: payload.displayName ?? this.remote.profile?.name, age: payload.age, heightCm: payload.heightCm, gender: payload.gender };
+            await this.persistRemoteCache(['profile']);
+            result = { success: true, profile: this.remote.profile, queued: true };
+          }
+        } else {
+          await this.enqueueOfflineOp({ type: 'profile.update', operationId, payload });
+          this.remote.profile = { ...(this.remote.profile || {}), name: payload.displayName ?? this.remote.profile?.name, age: payload.age, heightCm: payload.heightCm, gender: payload.gender };
+          await this.persistRemoteCache(['profile']);
+          result = { success: true, profile: this.remote.profile, queued: true };
         }
-        result = profRes;
       }
       this.applyAccent();
       window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'profile' } }));
@@ -1138,15 +1640,40 @@ class PulseStore {
   }
 
   async updatePreferences(prefs) {
-    if (this.remote.active && window.PulseAPI) {
-      const res = await window.PulseAPI.updatePreferences(prefs);
-      if (res && res.settings) {
-        this.remote.settings = { ...this.remote.settings, ...res.settings };
-        this.remote.profile = { ...(this.remote.profile || {}), accent: res.settings.accentTheme };
+    if (this.remote.active) {
+      const uid = this.getRemoteUserId();
+      const operationId = window.PulseOfflineDB ? window.PulseOfflineDB.generateUUID() : null;
+
+      if (this.canSendDirectToServer() && !(await this.hasQueuedOps(uid))) {
+        try {
+          const res = await window.PulseAPI.updatePreferences(prefs, operationId);
+          if (res && res.settings) {
+            this.remote.settings = { ...this.remote.settings, ...res.settings };
+            this.remote.profile = { ...(this.remote.profile || {}), accent: res.settings.accentTheme };
+            await this.persistRemoteCache(['settings', 'profile']);
+          }
+          this.applyAccent();
+          window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'preferences' } }));
+          return res;
+        } catch (err) {
+          if (err && Number(err.status) === 401) {
+            await this.enqueueOfflineOp({ type: 'preferences.update', operationId, payload: prefs, lastError: 'Session expired.' });
+            throw err;
+          }
+          if (!this.isTransientNetworkError(err)) throw err;
+          if (window.PulseSync) await window.PulseSync.markOffline();
+        }
       }
+
+      await this.enqueueOfflineOp({ type: 'preferences.update', operationId, payload: prefs });
+      this.remote.settings = { ...(this.remote.settings || {}), ...prefs };
+      if (prefs.accentTheme) {
+        this.remote.profile = { ...(this.remote.profile || {}), accent: prefs.accentTheme };
+      }
+      await this.persistRemoteCache(['settings', 'profile']);
       this.applyAccent();
-      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'preferences' } }));
-      return res;
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'offline-preferences' } }));
+      return { success: true, settings: this.remote.settings, queued: true };
     }
     if (prefs.accentTheme) {
       this.data.profile.accent = prefs.accentTheme;
@@ -1169,12 +1696,49 @@ class PulseStore {
 
   // Delete a logged workout session
   async deleteWorkout(id) {
-    if (this.remote.active && window.PulseAPI) {
-      await window.PulseAPI.deleteWorkout(id);
-      const updatedList = await window.PulseAPI.getWorkouts({ limit: 100 });
-      if (Array.isArray(updatedList)) this.remote.workouts = updatedList;
-      await this.fetchActivityForDate(this.getTodayDateString());
-      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'workout-delete' } }));
+    if (this.remote.active) {
+      const uid = this.getRemoteUserId();
+      const operationId = window.PulseOfflineDB ? window.PulseOfflineDB.generateUUID() : null;
+      const isTemp = window.PulseOfflineDB && window.PulseOfflineDB.isTempId(String(id));
+
+      if (!isTemp && this.canSendDirectToServer() && !(await this.hasQueuedOps(uid))) {
+        try {
+          await window.PulseAPI.deleteWorkout(id, operationId);
+          const updatedList = await window.PulseAPI.getWorkouts({ limit: 100 });
+          if (Array.isArray(updatedList)) this.remote.workouts = updatedList;
+          await this.fetchActivityForDate(this.getTodayDateString());
+          await this.persistRemoteCache(['workouts']);
+          window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'workout-delete' } }));
+          return true;
+        } catch (err) {
+          if (err && Number(err.status) === 401) {
+            await this.enqueueOfflineOp({ type: 'workout.delete', operationId, payload: { id: String(id) }, lastError: 'Session expired.' });
+            throw err;
+          }
+          if (!this.isTransientNetworkError(err)) throw err;
+          if (window.PulseSync) await window.PulseSync.markOffline();
+        }
+      }
+
+      await this.enqueueOfflineOp({
+        type: 'workout.delete',
+        operationId,
+        targetTempId: isTemp ? String(id) : null,
+        payload: { id: String(id) }
+      });
+      const removed = (this.remote.workouts || []).find(w => String(w.id) === String(id));
+      this.remote.workouts = (this.remote.workouts || []).filter(w => String(w.id) !== String(id));
+      if (removed) {
+        const dKey = removed.date || this.getTodayDateString();
+        const act = this.remote.activityByDate[dKey];
+        if (act) {
+          act.calories = Math.max(0, Number(act.calories || 0) - Number(removed.calories || 0));
+          act.activeMins = Math.max(0, Number(act.activeMins || 0) - Number(removed.duration || 0));
+          delete act.goalSummary;
+        }
+      }
+      await this.persistRemoteCache(['workouts', 'activityByDate']);
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'offline-workout-delete' } }));
       return true;
     }
     this.data.workouts = (this.data.workouts || []).filter(w => String(w.id) !== String(id));
@@ -1190,7 +1754,11 @@ class PulseStore {
   }
 
   async saveCustomWorkout(workout) {
-    if (this.remote.active && window.PulseAPI) {
+    if (this.remote.active) {
+      const uid = this.getRemoteUserId();
+      const operationId = window.PulseOfflineDB ? window.PulseOfflineDB.generateUUID() : null;
+      const isEdit = Boolean(workout.id);
+      const isTemp = isEdit && window.PulseOfflineDB && window.PulseOfflineDB.isTempId(String(workout.id));
       const payload = {
         name: workout.name,
         category: workout.category || 'HIIT',
@@ -1202,13 +1770,62 @@ class PulseStore {
         desc: workout.desc || '',
         exercises: Array.isArray(workout.exercises) ? workout.exercises : []
       };
-      const res = workout.id
-        ? await window.PulseAPI.updateCustomWorkout(workout.id, payload)
-        : await window.PulseAPI.createCustomWorkout(payload);
-      const updated = await window.PulseAPI.getCustomWorkouts();
-      if (Array.isArray(updated)) this.remote.customWorkouts = updated;
-      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'custom-workout-save' } }));
-      return res && res.data ? res.data : null;
+
+      if (!isTemp && this.canSendDirectToServer() && !(await this.hasQueuedOps(uid))) {
+        try {
+          const res = isEdit
+            ? await window.PulseAPI.updateCustomWorkout(workout.id, payload, operationId)
+            : await window.PulseAPI.createCustomWorkout(payload, operationId);
+          const updated = await window.PulseAPI.getCustomWorkouts();
+          if (Array.isArray(updated)) this.remote.customWorkouts = updated;
+          await this.persistRemoteCache(['customWorkouts']);
+          window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'custom-workout-save' } }));
+          return res && res.data ? res.data : null;
+        } catch (err) {
+          if (err && Number(err.status) === 401) {
+            await this.enqueueOfflineOp({
+              type: isEdit ? 'customWorkout.update' : 'customWorkout.create',
+              operationId,
+              tempId: isEdit ? null : (window.PulseOfflineDB ? window.PulseOfflineDB.createTempId() : `local_${Date.now()}`),
+              payload: isEdit ? { id: String(workout.id), ...payload } : payload,
+              lastError: 'Session expired.'
+            });
+            throw err;
+          }
+          if (!this.isTransientNetworkError(err)) throw err;
+          if (window.PulseSync) await window.PulseSync.markOffline();
+        }
+      }
+
+      if (!Array.isArray(this.remote.customWorkouts)) this.remote.customWorkouts = [];
+      if (isEdit) {
+        const localObj = { id: workout.id, ...payload, pendingSync: true };
+        await this.enqueueOfflineOp({
+          type: 'customWorkout.update',
+          operationId,
+          targetTempId: isTemp ? String(workout.id) : null,
+          payload: { id: String(workout.id), ...payload }
+        });
+        const idx = this.remote.customWorkouts.findIndex(w => String(w.id) === String(workout.id));
+        if (idx !== -1) this.remote.customWorkouts[idx] = localObj;
+        else this.remote.customWorkouts.unshift(localObj);
+        await this.persistRemoteCache(['customWorkouts']);
+        window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'offline-custom-workout-save' } }));
+        return localObj;
+      }
+
+      const tempId = window.PulseOfflineDB ? window.PulseOfflineDB.createTempId() : `local_${Date.now()}`;
+      const localObj = { id: tempId, ...payload, pendingSync: true };
+      await this.enqueueOfflineOp({
+        type: 'customWorkout.create',
+        operationId,
+        tempId,
+        payload
+      });
+      this.remote.customWorkouts.unshift(localObj);
+      await this.persistRemoteCache(['customWorkouts']);
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'offline-custom-workout-save' } }));
+      return localObj;
     }
 
     if (!this.data.customWorkouts) this.data.customWorkouts = [];
@@ -1228,11 +1845,38 @@ class PulseStore {
   }
 
   async deleteCustomWorkout(id) {
-    if (this.remote.active && window.PulseAPI) {
-      await window.PulseAPI.deleteCustomWorkout(id);
-      const updated = await window.PulseAPI.getCustomWorkouts();
-      if (Array.isArray(updated)) this.remote.customWorkouts = updated;
-      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'custom-workout-delete' } }));
+    if (this.remote.active) {
+      const uid = this.getRemoteUserId();
+      const operationId = window.PulseOfflineDB ? window.PulseOfflineDB.generateUUID() : null;
+      const isTemp = window.PulseOfflineDB && window.PulseOfflineDB.isTempId(String(id));
+
+      if (!isTemp && this.canSendDirectToServer() && !(await this.hasQueuedOps(uid))) {
+        try {
+          await window.PulseAPI.deleteCustomWorkout(id, operationId);
+          const updated = await window.PulseAPI.getCustomWorkouts();
+          if (Array.isArray(updated)) this.remote.customWorkouts = updated;
+          await this.persistRemoteCache(['customWorkouts']);
+          window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'custom-workout-delete' } }));
+          return true;
+        } catch (err) {
+          if (err && Number(err.status) === 401) {
+            await this.enqueueOfflineOp({ type: 'customWorkout.delete', operationId, payload: { id: String(id) }, lastError: 'Session expired.' });
+            throw err;
+          }
+          if (!this.isTransientNetworkError(err)) throw err;
+          if (window.PulseSync) await window.PulseSync.markOffline();
+        }
+      }
+
+      await this.enqueueOfflineOp({
+        type: 'customWorkout.delete',
+        operationId,
+        targetTempId: isTemp ? String(id) : null,
+        payload: { id: String(id) }
+      });
+      this.remote.customWorkouts = (this.remote.customWorkouts || []).filter(w => String(w.id) !== String(id));
+      await this.persistRemoteCache(['customWorkouts']);
+      window.dispatchEvent(new CustomEvent('pulse:data-updated', { detail: { source: 'offline-custom-workout-delete' } }));
       return true;
     }
 

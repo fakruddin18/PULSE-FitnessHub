@@ -5,6 +5,7 @@
 const nutritionModel = require('../models/nutritionModel');
 const userModel = require('../models/userModel');
 const { isValidDateString, getTodayDateString, addDays } = require('../utils/dateUtils');
+const { runIdempotent } = require('../utils/idempotency');
 
 const VALID_MEAL_TYPES = new Set(['Breakfast', 'Lunch', 'Dinner', 'Snack']);
 
@@ -106,14 +107,20 @@ async function addMeal(req, res, next) {
     const { data, error } = validateMealPayload(req.body);
     if (error) return res.status(400).json({ success: false, error });
 
-    const created = await nutritionModel.createMeal(req.session.userId, data);
-    const updated = await nutritionModel.getMealsForDate(req.session.userId, data.date);
+    return await runIdempotent(req, res, 'meal.add', async (conn) => {
+      const created = await nutritionModel.createMeal(req.session.userId, data, conn);
+      const updated = await nutritionModel.getMealsForDate(req.session.userId, data.date, conn);
 
-    return res.status(201).json({
-      success: true,
-      message: 'Meal added.',
-      data: created,
-      totals: updated.totals
+      return {
+        status: 201,
+        entityId: created ? created.id : null,
+        body: {
+          success: true,
+          message: 'Meal added.',
+          data: created,
+          totals: updated.totals
+        }
+      };
     });
   } catch (err) {
     return next(err);
@@ -131,15 +138,27 @@ async function editMeal(req, res, next) {
     const { data, error } = validateMealPayload(req.body);
     if (error) return res.status(400).json({ success: false, error });
 
-    const updatedMeal = await nutritionModel.updateMeal(req.session.userId, id, data);
-    if (!updatedMeal) return res.status(404).json({ success: false, error: 'Meal entry not found.' });
+    return await runIdempotent(req, res, 'meal.edit', async (conn) => {
+      const updatedMeal = await nutritionModel.updateMeal(req.session.userId, id, data, conn);
+      if (!updatedMeal) {
+        return {
+          status: 404,
+          skipRecord: true,
+          body: { success: false, error: 'Meal entry not found.' }
+        };
+      }
 
-    const summary = await nutritionModel.getMealsForDate(req.session.userId, data.date);
-    return res.status(200).json({
-      success: true,
-      message: 'Meal updated.',
-      data: updatedMeal,
-      totals: summary.totals
+      const summary = await nutritionModel.getMealsForDate(req.session.userId, data.date, conn);
+      return {
+        status: 200,
+        entityId: id,
+        body: {
+          success: true,
+          message: 'Meal updated.',
+          data: updatedMeal,
+          totals: summary.totals
+        }
+      };
     });
   } catch (err) {
     return next(err);
@@ -154,10 +173,21 @@ async function removeMeal(req, res, next) {
     const id = parsePositiveId(req.params.id);
     if (!id) return res.status(400).json({ success: false, error: 'Invalid meal ID.' });
 
-    const deleted = await nutritionModel.deleteMeal(req.session.userId, id);
-    if (!deleted) return res.status(404).json({ success: false, error: 'Meal entry not found.' });
-
-    return res.status(200).json({ success: true, message: 'Meal deleted.' });
+    return await runIdempotent(req, res, 'meal.delete', async (conn) => {
+      const deleted = await nutritionModel.deleteMeal(req.session.userId, id, conn);
+      if (!deleted) {
+        return {
+          status: 404,
+          skipRecord: true,
+          body: { success: false, error: 'Meal entry not found.' }
+        };
+      }
+      return {
+        status: 200,
+        entityId: id,
+        body: { success: true, message: 'Meal deleted.' }
+      };
+    });
   } catch (err) {
     return next(err);
   }
@@ -201,17 +231,23 @@ async function saveCustomFood(req, res, next) {
       return res.status(400).json({ success: false, error: 'Macros cannot be negative.' });
     }
 
-    const saved = await nutritionModel.upsertCustomFood(req.session.userId, {
-      name,
-      baseQty: Math.round(baseQty * 100) / 100,
-      unit,
-      calories: Math.round(calories),
-      protein: Math.round(protein * 100) / 100,
-      carbs: Math.round(carbs * 100) / 100,
-      fat: Math.round(fat * 100) / 100
-    });
+    return await runIdempotent(req, res, 'customFood.save', async (conn) => {
+      const saved = await nutritionModel.upsertCustomFood(req.session.userId, {
+        name,
+        baseQty: Math.round(baseQty * 100) / 100,
+        unit,
+        calories: Math.round(calories),
+        protein: Math.round(protein * 100) / 100,
+        carbs: Math.round(carbs * 100) / 100,
+        fat: Math.round(fat * 100) / 100
+      }, conn);
 
-    return res.status(201).json({ success: true, message: 'Custom food saved.', data: saved });
+      return {
+        status: 201,
+        entityId: saved ? saved.id : null,
+        body: { success: true, message: 'Custom food saved.', data: saved }
+      };
+    });
   } catch (err) {
     return next(err);
   }

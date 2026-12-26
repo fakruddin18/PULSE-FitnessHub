@@ -22,8 +22,9 @@ async function findByEmail(email) {
  * Fetch safe authenticated user object with profile, settings, and goals.
  * Never returns password_hash.
  */
-async function findSafeUserById(userId) {
-  const [rows] = await pool.execute(
+async function findSafeUserById(userId, externalConn = null) {
+  const db = externalConn || pool;
+  const [rows] = await db.execute(
     `SELECT
        u.id,
        u.email,

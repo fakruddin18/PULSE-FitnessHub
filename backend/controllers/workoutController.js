@@ -4,6 +4,7 @@
 
 const workoutModel = require('../models/workoutModel');
 const { isValidDateString, getTodayDateString } = require('../utils/dateUtils');
+const { runIdempotent } = require('../utils/idempotency');
 
 function parsePositiveId(raw) {
   const n = Number(raw);
@@ -115,24 +116,30 @@ async function logWorkout(req, res, next) {
       return res.status(400).json({ success: false, error: 'Invalid exercises list.' });
     }
 
-    const result = await workoutModel.createWorkout(req.session.userId, dateStr, {
-      name,
-      category,
-      duration,
-      calories,
-      icon,
-      notes,
-      exercises
-    });
+    return await runIdempotent(req, res, 'workout.add', async (conn) => {
+      const result = await workoutModel.createWorkout(req.session.userId, dateStr, {
+        name,
+        category,
+        duration,
+        calories,
+        icon,
+        notes,
+        exercises
+      }, conn);
 
-    return res.status(201).json({
-      success: true,
-      message: 'Workout saved.',
-      data: result.workout,
-      today: result.today,
-      streak: result.streak,
-      streakUpdated: result.streakUpdated,
-      lastExerciseDate: result.lastExerciseDate
+      return {
+        status: 201,
+        entityId: result.workout ? result.workout.id : null,
+        body: {
+          success: true,
+          message: 'Workout saved.',
+          data: result.workout,
+          today: result.today,
+          streak: result.streak,
+          streakUpdated: result.streakUpdated,
+          lastExerciseDate: result.lastExerciseDate
+        }
+      };
     });
   } catch (err) {
     return next(err);
@@ -149,11 +156,21 @@ async function removeWorkout(req, res, next) {
       return res.status(400).json({ success: false, error: 'Invalid workout ID.' });
     }
 
-    const deleted = await workoutModel.deleteWorkout(req.session.userId, id);
-    if (!deleted) {
-      return res.status(404).json({ success: false, error: 'Workout not found.' });
-    }
-    return res.status(200).json({ success: true, message: 'Workout deleted.' });
+    return await runIdempotent(req, res, 'workout.delete', async (conn) => {
+      const deleted = await workoutModel.deleteWorkout(req.session.userId, id, conn);
+      if (!deleted) {
+        return {
+          status: 404,
+          skipRecord: true,
+          body: { success: false, error: 'Workout not found.' }
+        };
+      }
+      return {
+        status: 200,
+        entityId: id,
+        body: { success: true, message: 'Workout deleted.' }
+      };
+    });
   } catch (err) {
     return next(err);
   }
@@ -179,11 +196,17 @@ async function addCustomWorkout(req, res, next) {
     const { data, error } = validateCustomPayload(req.body);
     if (error) return res.status(400).json({ success: false, error });
 
-    const created = await workoutModel.createCustomWorkout(req.session.userId, data);
-    return res.status(201).json({
-      success: true,
-      message: 'Custom workout created.',
-      data: created
+    return await runIdempotent(req, res, 'customWorkout.create', async (conn) => {
+      const created = await workoutModel.createCustomWorkout(req.session.userId, data, conn);
+      return {
+        status: 201,
+        entityId: created ? created.id : null,
+        body: {
+          success: true,
+          message: 'Custom workout created.',
+          data: created
+        }
+      };
     });
   } catch (err) {
     return next(err);
@@ -201,13 +224,24 @@ async function editCustomWorkout(req, res, next) {
     const { data, error } = validateCustomPayload(req.body);
     if (error) return res.status(400).json({ success: false, error });
 
-    const updated = await workoutModel.updateCustomWorkout(req.session.userId, id, data);
-    if (!updated) return res.status(404).json({ success: false, error: 'Custom workout not found.' });
-
-    return res.status(200).json({
-      success: true,
-      message: 'Custom workout updated.',
-      data: updated
+    return await runIdempotent(req, res, 'customWorkout.update', async (conn) => {
+      const updated = await workoutModel.updateCustomWorkout(req.session.userId, id, data, conn);
+      if (!updated) {
+        return {
+          status: 404,
+          skipRecord: true,
+          body: { success: false, error: 'Custom workout not found.' }
+        };
+      }
+      return {
+        status: 200,
+        entityId: id,
+        body: {
+          success: true,
+          message: 'Custom workout updated.',
+          data: updated
+        }
+      };
     });
   } catch (err) {
     return next(err);
@@ -222,10 +256,21 @@ async function removeCustomWorkout(req, res, next) {
     const id = parsePositiveId(req.params.id);
     if (!id) return res.status(400).json({ success: false, error: 'Invalid custom workout ID.' });
 
-    const deleted = await workoutModel.deleteCustomWorkout(req.session.userId, id);
-    if (!deleted) return res.status(404).json({ success: false, error: 'Custom workout not found.' });
-
-    return res.status(200).json({ success: true, message: 'Custom workout deleted.' });
+    return await runIdempotent(req, res, 'customWorkout.delete', async (conn) => {
+      const deleted = await workoutModel.deleteCustomWorkout(req.session.userId, id, conn);
+      if (!deleted) {
+        return {
+          status: 404,
+          skipRecord: true,
+          body: { success: false, error: 'Custom workout not found.' }
+        };
+      }
+      return {
+        status: 200,
+        entityId: id,
+        body: { success: true, message: 'Custom workout deleted.' }
+      };
+    });
   } catch (err) {
     return next(err);
   }

@@ -13,19 +13,31 @@
    * @param {object} options - Fetch options plus { silent?: boolean, throwOnError?: boolean }
    */
   async function request(endpoint, options = {}) {
-    const { silent = false, throwOnError = false, headers: customHeaders, ...fetchOptions } = options;
+    const {
+      silent = false,
+      throwOnError = false,
+      operationId = null,
+      timeoutMs = 0,
+      headers: customHeaders,
+      ...fetchOptions
+    } = options;
     const url = `${API_BASE}${endpoint}`;
 
     const headers = {
       Accept: 'application/json',
       ...(fetchOptions.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(operationId ? { 'X-Operation-Id': String(operationId) } : {}),
       ...(customHeaders || {})
     };
+
+    const controller = timeoutMs > 0 && typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
     try {
       const res = await fetch(url, {
         credentials: 'include',
         headers,
+        ...(controller ? { signal: controller.signal } : {}),
         ...fetchOptions
       });
 
@@ -53,11 +65,17 @@
 
       return payload;
     } catch (err) {
+      if (err && err.status === undefined) {
+        err.status = 0;
+        err.isNetworkError = true;
+      }
       if (throwOnError) throw err;
       if (!silent) {
         console.warn(`[PulseAPI] Request to ${endpoint} failed:`, err.message);
       }
       return null;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
@@ -101,6 +119,26 @@
         });
       },
 
+      async meStatus() {
+        try {
+          const data = await request('/auth/me', {
+            method: 'GET',
+            silent: true,
+            throwOnError: true,
+            timeoutMs: 5000
+          });
+          return { ok: true, offline: false, data };
+        } catch (err) {
+          const status = Number(err && err.status ? err.status : 0);
+          return {
+            ok: false,
+            offline: status === 0 || status >= 502,
+            status,
+            error: err ? err.message : 'Unable to reach server'
+          };
+        }
+      },
+
       async migrateLocal({ confirmed, localData, customFoods }) {
         return await request('/auth/migrate-local', {
           method: 'POST',
@@ -139,25 +177,28 @@
       return res && res.success ? res.data : null;
     },
 
-    async addWater(amount, dateStr) {
+    async addWater(amount, dateStr, operationId) {
       return await request('/activity/water', {
         method: 'POST',
+        operationId,
         body: JSON.stringify({ amount, ...(dateStr ? { date: dateStr } : {}) }),
         throwOnError: true
       });
     },
 
-    async addSteps(steps, dateStr) {
+    async addSteps(steps, dateStr, operationId) {
       return await request('/activity/steps', {
         method: 'POST',
+        operationId,
         body: JSON.stringify({ steps, ...(dateStr ? { date: dateStr } : {}) }),
         throwOnError: true
       });
     },
 
-    async addQuickWorkout(workout) {
+    async addQuickWorkout(workout, operationId) {
       return await request('/activity/quick-workout', {
         method: 'POST',
+        operationId,
         body: JSON.stringify(workout),
         throwOnError: true
       });
@@ -175,17 +216,19 @@
       return res && res.success ? res.data : null;
     },
 
-    async addWorkout(workout) {
+    async addWorkout(workout, operationId) {
       return await request('/workouts', {
         method: 'POST',
+        operationId,
         body: JSON.stringify(workout),
         throwOnError: true
       });
     },
 
-    async deleteWorkout(id) {
+    async deleteWorkout(id, operationId) {
       return await request(`/workouts/${encodeURIComponent(id)}`, {
         method: 'DELETE',
+        operationId,
         throwOnError: true
       });
     },
@@ -195,25 +238,28 @@
       return res && res.success ? res.data : null;
     },
 
-    async createCustomWorkout(workout) {
+    async createCustomWorkout(workout, operationId) {
       return await request('/workouts/custom', {
         method: 'POST',
+        operationId,
         body: JSON.stringify(workout),
         throwOnError: true
       });
     },
 
-    async updateCustomWorkout(id, workout) {
+    async updateCustomWorkout(id, workout, operationId) {
       return await request(`/workouts/custom/${encodeURIComponent(id)}`, {
         method: 'PUT',
+        operationId,
         body: JSON.stringify(workout),
         throwOnError: true
       });
     },
 
-    async deleteCustomWorkout(id) {
+    async deleteCustomWorkout(id, operationId) {
       return await request(`/workouts/custom/${encodeURIComponent(id)}`, {
         method: 'DELETE',
+        operationId,
         throwOnError: true
       });
     },
@@ -230,25 +276,28 @@
       return res && res.success ? res.data : null;
     },
 
-    async addMeal(meal) {
+    async addMeal(meal, operationId) {
       return await request('/meals', {
         method: 'POST',
+        operationId,
         body: JSON.stringify(meal),
         throwOnError: true
       });
     },
 
-    async updateMeal(id, meal) {
+    async updateMeal(id, meal, operationId) {
       return await request(`/meals/${encodeURIComponent(id)}`, {
         method: 'PUT',
+        operationId,
         body: JSON.stringify(meal),
         throwOnError: true
       });
     },
 
-    async deleteMeal(id) {
+    async deleteMeal(id, operationId) {
       return await request(`/meals/${encodeURIComponent(id)}`, {
         method: 'DELETE',
+        operationId,
         throwOnError: true
       });
     },
@@ -258,9 +307,10 @@
       return res && res.success ? res.data : null;
     },
 
-    async saveCustomFood(food) {
+    async saveCustomFood(food, operationId) {
       return await request('/foods/custom', {
         method: 'POST',
+        operationId,
         body: JSON.stringify(food),
         throwOnError: true
       });
@@ -315,25 +365,28 @@
       return res && res.success ? res : null;
     },
 
-    async updateProfile(profile) {
+    async updateProfile(profile, operationId) {
       return await request('/settings/profile', {
         method: 'PUT',
+        operationId,
         body: JSON.stringify(profile),
         throwOnError: true
       });
     },
 
-    async updateGoals(goals) {
+    async updateGoals(goals, operationId) {
       return await request('/settings/goals', {
         method: 'PUT',
+        operationId,
         body: JSON.stringify(goals),
         throwOnError: true
       });
     },
 
-    async updatePreferences(prefs) {
+    async updatePreferences(prefs, operationId) {
       return await request('/settings/preferences', {
         method: 'PUT',
+        operationId,
         body: JSON.stringify(prefs),
         throwOnError: true
       });

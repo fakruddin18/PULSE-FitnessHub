@@ -41,8 +41,9 @@ function calculateTotals(meals) {
   };
 }
 
-async function getMealsForDate(userId, dateStr) {
-  const [rows] = await pool.execute(
+async function getMealsForDate(userId, dateStr, externalConn = null) {
+  const db = externalConn || pool;
+  const [rows] = await db.execute(
     `SELECT id, entry_date, meal_type, food_name, serving_qty, serving_unit,
             calories, protein_g, carbs_g, fat_g, logged_at
        FROM nutrition_entries
@@ -84,8 +85,9 @@ async function getMealsHistory(userId, startDate, endDate) {
   }));
 }
 
-async function createMeal(userId, data) {
-  const [res] = await pool.execute(
+async function createMeal(userId, data, externalConn = null) {
+  const db = externalConn || pool;
+  const [res] = await db.execute(
     `INSERT INTO nutrition_entries (
        user_id, entry_date, meal_type, food_name, serving_qty, serving_unit,
        calories, protein_g, carbs_g, fat_g
@@ -104,7 +106,7 @@ async function createMeal(userId, data) {
     ]
   );
 
-  const [rows] = await pool.execute(
+  const [rows] = await db.execute(
     `SELECT id, entry_date, meal_type, food_name, serving_qty, serving_unit,
             calories, protein_g, carbs_g, fat_g, logged_at
        FROM nutrition_entries
@@ -116,8 +118,9 @@ async function createMeal(userId, data) {
   return rows[0] ? mapMealRow(rows[0]) : null;
 }
 
-async function updateMeal(userId, mealId, data) {
-  const [res] = await pool.execute(
+async function updateMeal(userId, mealId, data, externalConn = null) {
+  const db = externalConn || pool;
+  const [res] = await db.execute(
     `UPDATE nutrition_entries
         SET entry_date = ?,
             meal_type = ?,
@@ -146,7 +149,7 @@ async function updateMeal(userId, mealId, data) {
 
   if (res.affectedRows === 0) return null;
 
-  const [rows] = await pool.execute(
+  const [rows] = await db.execute(
     `SELECT id, entry_date, meal_type, food_name, serving_qty, serving_unit,
             calories, protein_g, carbs_g, fat_g, logged_at
        FROM nutrition_entries
@@ -158,8 +161,9 @@ async function updateMeal(userId, mealId, data) {
   return rows[0] ? mapMealRow(rows[0]) : null;
 }
 
-async function deleteMeal(userId, mealId) {
-  const [res] = await pool.execute(
+async function deleteMeal(userId, mealId, externalConn = null) {
+  const db = externalConn || pool;
+  const [res] = await db.execute(
     `DELETE FROM nutrition_entries WHERE id = ? AND user_id = ?`,
     [mealId, userId]
   );
@@ -187,8 +191,9 @@ async function getCustomFoods(userId) {
   }));
 }
 
-async function upsertCustomFood(userId, food) {
-  await pool.execute(
+async function upsertCustomFood(userId, food, externalConn = null) {
+  const db = externalConn || pool;
+  await db.execute(
     `INSERT INTO custom_foods (user_id, name, base_qty, unit, calories, protein_g, carbs_g, fat_g)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE
@@ -201,7 +206,7 @@ async function upsertCustomFood(userId, food) {
     [userId, food.name, food.baseQty, food.unit, food.calories, food.protein, food.carbs, food.fat]
   );
 
-  const [rows] = await pool.execute(
+  const [rows] = await db.execute(
     `SELECT id, name, base_qty, unit, calories, protein_g, carbs_g, fat_g
        FROM custom_foods
       WHERE user_id = ? AND name = ?

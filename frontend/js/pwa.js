@@ -231,15 +231,30 @@
     renderInstallBanner();
   });
 
-  // 7. Automatic fallback trigger: show banner after 1.5s even if beforeinstallprompt is pending
-  window.addEventListener('DOMContentLoaded', () => {
-    setTimeout(() => {
-      if (!isInstalled() && !isDismissed()) {
-        renderInstallBanner();
-      }
-    }, 1500);
+  // 7. Hide installation options when running as an installed app
+window.addEventListener('DOMContentLoaded', () => {
+ if (isInstalled()) {
+  document.querySelectorAll('.pulse-header-install-btn, #settingsInstallBtn')
+    .forEach((btn) => {
+      btn.style.display = 'none';
+    });
+}
+  setTimeout(() => {
+    if (!isInstalled() && !isDismissed()) {
+      renderInstallBanner();
+    }
+  }, 1500);
+});
+
+// Hide installation options immediately after successful installation
+window.addEventListener('appinstalled', () => {
+  document.querySelectorAll('.pulse-header-install-btn, #settingsInstallBtn')
+  .forEach((btn) => {
+    btn.style.display = 'none';
   });
 
+  dismissInstallBanner(30);
+});
   // 8. Global Install Trigger
   window.pulseInstallPWA = async function() {
     if (deferredPrompt) {

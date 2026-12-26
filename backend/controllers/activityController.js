@@ -5,6 +5,7 @@
 const activityModel = require('../models/activityModel');
 const userModel = require('../models/userModel');
 const { isValidDateString, getTodayDateString, addDays } = require('../utils/dateUtils');
+const { runIdempotent } = require('../utils/idempotency');
 
 function resolveDate(rawDate) {
   if (!rawDate) return getTodayDateString();
@@ -364,14 +365,20 @@ async function logWater(req, res, next) {
       });
     }
 
-    const updated = await activityModel.addWater(req.session.userId, dateStr, amount);
-    const timeline = await activityModel.getTimelineForDate(req.session.userId, dateStr);
+    return await runIdempotent(req, res, 'water.add', async (conn) => {
+      const updated = await activityModel.addWater(req.session.userId, dateStr, amount, conn);
+      const timeline = await activityModel.getTimelineForDate(req.session.userId, dateStr, conn);
 
-    return res.status(201).json({
-      success: true,
-      message: `Added ${amount} ml water.`,
-      water: updated.water,
-      data: { ...updated, timeline }
+      return {
+        status: 201,
+        entityId: updated.waterLogId || null,
+        body: {
+          success: true,
+          message: `Added ${amount} ml water.`,
+          water: updated.water,
+          data: { ...updated, timeline }
+        }
+      };
     });
   } catch (err) {
     return next(err);
@@ -399,12 +406,18 @@ async function logSteps(req, res, next) {
       });
     }
 
-    const updated = await activityModel.addSteps(req.session.userId, dateStr, steps);
-    return res.status(201).json({
-      success: true,
-      message: `Logged ${steps.toLocaleString()} steps.`,
-      today: updated,
-      data: updated
+    return await runIdempotent(req, res, 'steps.add', async (conn) => {
+      const updated = await activityModel.addSteps(req.session.userId, dateStr, steps, conn);
+      return {
+        status: 201,
+        entityId: dateStr,
+        body: {
+          success: true,
+          message: `Logged ${steps.toLocaleString()} steps.`,
+          today: updated,
+          data: updated
+        }
+      };
     });
   } catch (err) {
     return next(err);
@@ -450,23 +463,29 @@ async function logQuickWorkout(req, res, next) {
       });
     }
 
-    const result = await activityModel.addQuickWorkout(req.session.userId, dateStr, {
-      name,
-      category,
-      duration,
-      calories,
-      icon,
-      notes
-    });
-    const timeline = await activityModel.getTimelineForDate(req.session.userId, dateStr);
+    return await runIdempotent(req, res, 'workout.add', async (conn) => {
+      const result = await activityModel.addQuickWorkout(req.session.userId, dateStr, {
+        name,
+        category,
+        duration,
+        calories,
+        icon,
+        notes
+      }, conn);
+      const timeline = await activityModel.getTimelineForDate(req.session.userId, dateStr, conn);
 
-    return res.status(201).json({
-      success: true,
-      message: 'Workout logged successfully.',
-      data: {
-        ...result,
-        timeline
-      }
+      return {
+        status: 201,
+        entityId: result.workout ? result.workout.id : null,
+        body: {
+          success: true,
+          message: 'Workout logged successfully.',
+          data: {
+            ...result,
+            timeline
+          }
+        }
+      };
     });
   } catch (err) {
     return next(err);

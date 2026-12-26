@@ -5116,3 +5116,227 @@ body,
     font-size: 0.62rem;
   }
 }
+
+/* ==========================================================================
+   Offline Sync Status Pill, Popover & Offline Resume Banner
+   (Uses existing glassmorphism palette — no redesign)
+   ========================================================================== */
+.pulse-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.pulse-sync-pill.hidden {
+  display: none !important;
+}
+
+.pulse-sync-pill:hover {
+  border-color: rgba(6, 182, 212, 0.5);
+  background: rgba(15, 23, 42, 0.9);
+}
+
+.pulse-sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #64748b;
+  flex-shrink: 0;
+}
+
+.pulse-sync-pill.synced .pulse-sync-dot,
+.pulse-sync-dot.synced {
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.8);
+}
+
+.pulse-sync-pill.offline,
+.pulse-sync-pill.pending {
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.pulse-sync-pill.offline .pulse-sync-dot,
+.pulse-sync-pill.pending .pulse-sync-dot,
+.pulse-sync-dot.offline,
+.pulse-sync-dot.pending {
+  background: #f59e0b;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.8);
+}
+
+.pulse-sync-pill.syncing {
+  border-color: rgba(6, 182, 212, 0.5);
+  color: #a5f3fc;
+}
+
+.pulse-sync-pill.syncing .pulse-sync-dot,
+.pulse-sync-dot.syncing {
+  background: #06b6d4;
+  box-shadow: 0 0 8px rgba(6, 182, 212, 0.9);
+  animation: pulseSyncBlink 1s ease-in-out infinite;
+}
+
+.pulse-sync-pill.error {
+  border-color: rgba(244, 63, 94, 0.5);
+  color: #fecdd3;
+}
+
+.pulse-sync-pill.error .pulse-sync-dot,
+.pulse-sync-dot.error {
+  background: #f43f5e;
+  box-shadow: 0 0 6px rgba(244, 63, 94, 0.8);
+}
+
+@keyframes pulseSyncBlink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
+
+.pulse-sync-popover {
+  position: fixed;
+  z-index: 10010;
+  min-width: 230px;
+  max-width: 300px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(11, 16, 34, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(6, 182, 212, 0.3);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65);
+  color: #e2e8f0;
+  font-size: 0.78rem;
+}
+
+.pulse-sync-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.8rem;
+}
+
+.pulse-sync-pop-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #94a3b8;
+  margin-bottom: 10px;
+}
+
+.pulse-sync-pop-meta strong {
+  color: #f8fafc;
+}
+
+.pulse-sync-pop-note {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: #fde68a;
+}
+
+.pulse-sync-pop-err {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: #fda4af;
+  word-break: break-word;
+}
+
+.pulse-sync-pop-btn {
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(6, 182, 212, 0.45);
+  background: rgba(6, 182, 212, 0.16);
+  color: #e0f2fe;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pulse-sync-pop-btn:hover:not(:disabled) {
+  background: rgba(6, 182, 212, 0.28);
+}
+
+.pulse-sync-pop-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.pulse-offline-resume-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  z-index: 10008;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  max-width: min(94vw, 560px);
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(11, 16, 34, 0.96);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+  color: #e2e8f0;
+  font-size: 0.8rem;
+}
+
+.pulse-offline-resume-text span {
+  color: #fde68a;
+  font-weight: 700;
+}
+
+.pulse-offline-resume-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.pulse-offline-resume-actions .pulse-sync-pop-btn {
+  width: auto;
+  white-space: nowrap;
+}
+
+.pulse-offline-dismiss-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+@media (max-width: 640px) {
+  .pulse-sync-pill {
+    padding: 5px 8px;
+    font-size: 0.66rem;
+  }
+  .pulse-sync-pill.synced .pulse-sync-label {
+    display: none;
+  }
+}
+
+/* Prevent PWA install button flashing in installed app */
+@media (display-mode: standalone) {
+  .pulse-header-install-btn,
+  #settingsInstallBtn {
+    display: none !important;
+  }
+}
