@@ -186,11 +186,8 @@ function renderDashboard(dateStr = currentSelectedDate) {
   const goals = storeData.goals;
   const isToday = act.isToday;
 
-  // Profile Welcome & Streak
-  const welcomeEl = document.getElementById('welcomeUser');
-  if (welcomeEl) {
-    welcomeEl.innerHTML = `Welcome back, <span class="user-highlight">${escapeHtml(storeData.profile.name)}</span> 👋`;
-  }
+  // The welcome heading is owned by PulseAuth.updateAuthUI() so dashboard
+  // refreshes cannot overwrite the authenticated account name with stale local data.
   const streakEl = document.getElementById('streakCount');
   if (streakEl) streakEl.textContent = storeData.profile.streak;
 
