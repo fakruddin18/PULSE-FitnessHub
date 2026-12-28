@@ -73,8 +73,21 @@
     return {
       main: document.importNode(main, true),
       nav: document.importNode(nav, true),
-      title: parsed.title || document.title
+      title: parsed.title || document.title,
+      styles: Array.from(parsed.head.querySelectorAll('style')).map((style) => style.textContent)
     };
+  }
+
+  function applyPageStyles(view, page) {
+    document.head.querySelectorAll('style[data-pulse-page-style]').forEach((style) => style.remove());
+
+    (view.styles || []).forEach((cssText, index) => {
+      const style = document.createElement('style');
+      style.dataset.pulsePageStyle = page;
+      style.dataset.pulsePageStyleIndex = String(index);
+      style.textContent = cssText;
+      document.head.appendChild(style);
+    });
   }
 
   async function navigateTo(page, pushHistory) {
@@ -89,6 +102,8 @@
         nextView = await createView(page);
         views.set(page, nextView);
       }
+
+      applyPageStyles(nextView, page);
 
       const currentMain = document.querySelector('.pulse-main-viewport');
       const currentNav = document.querySelector('.mobile-bottom-nav');
@@ -157,6 +172,9 @@
   window.addEventListener('DOMContentLoaded', () => {
     installStyles();
     if (!PAGE_SCRIPTS[currentPage]) currentPage = 'index.html';
+    document.head.querySelectorAll('style:not(#pulse-mobile-navigation-styles)').forEach((style) => {
+      style.dataset.pulsePageStyle = currentPage;
+    });
     rememberCurrentView();
     setActiveNavigation(document, currentPage);
     const config = PAGE_SCRIPTS[currentPage];
