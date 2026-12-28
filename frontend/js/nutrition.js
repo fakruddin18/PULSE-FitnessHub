@@ -304,9 +304,6 @@ window.deleteMealItem = async function(id) {
   }
 };
 
-/* ==========================================================================
-   Smart Food Database & Live Autocomplete Calculator
-   ========================================================================== */
 function setupSmartFoodCalculator() {
   const nameInput = document.getElementById('mealNameInput');
   const suggestionsBox = document.getElementById('foodSuggestions');

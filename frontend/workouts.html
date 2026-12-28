@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <title>Pulse | Workouts & Interval Timer</title>
 
-  <!-- Mobile & PWA Meta Tags -->
   <meta name="theme-color" content="#050811">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -354,13 +353,12 @@
   </style>
 </head>
 <body>
-  <!-- Full App Shell: Left Dock Sidebar + Main Viewport -->
+
   <div class="pulse-dashboard-shell">
-    
-    <!-- 1. LEFT GLASSMORPHISM DOCK SIDEBAR -->
+
     <aside class="pulse-sidebar-dock">
       <div>
-        <!-- Brand Logo -->
+
         <a href="index.html" class="sidebar-brand-box">
           <div class="sidebar-heart-icon">
             <svg viewBox="0 0 24 24" fill="none">
@@ -380,7 +378,6 @@
           </div>
         </a>
 
-        <!-- Sidebar Navigation Menu -->
         <nav class="sidebar-menu">
           <a href="index.html" class="sidebar-item">
             <span class="sidebar-item-icon">
@@ -442,11 +439,9 @@
           <path d="M 0 65 Q 45 35, 90 55 T 160 40" stroke="url(#waveGrad)" stroke-width="3" filter="url(#cyanGlowWave)"/>
           <path d="M 0 75 Q 55 45, 100 65 T 160 52" stroke="rgba(168, 85, 247, 0.4)" stroke-width="1.5"/>
 
-          <!-- Speed lines trail -->
           <line x1="45" y1="28" x2="68" y2="28" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3,3" opacity="0.6"/>
           <line x1="38" y1="36" x2="62" y2="36" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="4,4" opacity="0.5"/>
 
-          <!-- Animated Running Character -->
           <g class="runner-body-group">
             <path class="runner-arm-back" d="M 78 28 L 68 36 L 62 32" stroke="url(#runnerSkin)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
             <g class="runner-leg-back">
@@ -476,10 +471,8 @@
       </div>
     </aside>
 
-    <!-- 2. MAIN CONTENT VIEWPORT -->
     <main class="pulse-main-viewport">
-      
-      <!-- Mobile Top Brand Bar (Visible on mobile screens <= 768px) -->
+
       <div class="mobile-top-brand-bar">
         <a href="index.html" class="sidebar-brand-box" style="margin-bottom: 0;">
           <div class="sidebar-heart-icon" style="width: 36px; height: 36px; padding: 7px;">
@@ -510,7 +503,6 @@
         </div>
       </div>
 
-      <!-- Top Header Bar -->
       <header class="pulse-top-bar">
         <div class="top-search-pill">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -526,7 +518,6 @@
             <span class="streak-count" id="streakCount">6</span> Days Streak
           </div>
 
-          <!-- Interactive Notification Bell & Center Dropdown -->
           <div class="notif-wrapper">
             <button type="button" class="notif-bell-btn" title="Notifications" aria-expanded="false" aria-label="Notifications">
               <svg class="bell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -567,7 +558,6 @@
       </div>
     </div>
 
-    <!-- Interactive HIIT / Tabata Interval Timer -->
     <div class="timer-hero-card">
       <div class="timer-card-top-controls">
         <button id="timerSoundToggleBtn" class="timer-sound-btn" title="Toggle Audio Cues (Sound is On)" type="button">
@@ -577,7 +567,7 @@
       </div>
       <div id="timerPhase" class="timer-phase-badge">WORK</div>
       <div id="timerDisplay" class="timer-display">00:30</div>
-      
+
       <div class="timer-info-row">
         <span>Set: <strong id="timerSetCount" style="color: #fff;">1 / 8</strong></span>
         <span>•</span>
@@ -601,14 +591,12 @@
       </div>
     </div>
 
-    <!-- Workout Routine Library -->
     <div class="page-header" style="padding-top: 10px;">
       <div class="page-title">
         <h2 style="font-size: 1.3rem; font-weight: 700;">Workout Routine Library</h2>
       </div>
     </div>
 
-    <!-- Category Filters -->
     <div class="filter-tabs">
       <button class="filter-btn active" data-cat="all">All Routines</button>
       <button class="filter-btn" data-cat="HIIT">HIIT ⚡</button>
@@ -617,12 +605,10 @@
       <button class="filter-btn" data-cat="Mobility">Yoga & Mobility 🧘</button>
     </div>
 
-    <!-- Routines Grid -->
     <div class="routines-grid" id="routinesGrid">
       <!-- Populated via workouts.js -->
     </div>
 
-    <!-- Custom Workouts Builder & Saved Templates -->
     <div class="card" style="margin-bottom: 24px;">
       <div class="card-header">
         <div class="card-title">
@@ -649,7 +635,6 @@
       </div>
     </div>
 
-    <!-- Logged Workouts History Table -->
     <div class="card" style="margin-bottom: 50px;">
       <div class="card-header">
         <div class="card-title">
@@ -664,7 +649,6 @@
   </main>
 </div>
 
-  <!-- Mobile Bottom Navigation Dock -->
   <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
     <a href="index.html" class="mobile-nav-item">
       <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>

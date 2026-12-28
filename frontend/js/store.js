@@ -496,7 +496,6 @@ class PulseStore {
   return fresh;
 }
 
-
   getTodayDateString() {
     const now = new Date();
     const year = now.getFullYear();
@@ -741,15 +740,15 @@ class PulseStore {
 
     const history = this.data.dailyHistory || {};
     const dates = Object.keys(history).sort(); // chronological
-    
+
     // Calculate current period total & previous period total
     const daysInPeriod = period === '30d' ? 30 : 7;
-    
+
     let currentTotal = { calories: this.data.today.calories, steps: this.data.today.steps, water: this.data.today.water, activeMins: this.data.today.activeMins, days: 1 };
     let previousTotal = { calories: 0, steps: 0, water: 0, activeMins: 0, days: 0 };
 
     const today = new Date();
-    
+
     // Collect current period (past daysInPeriod days)
     for (let i = 1; i < daysInPeriod; i++) {
       const d = new Date(today);
@@ -1920,12 +1919,12 @@ class PulseStore {
     }
 
     const todayStr = this.getTodayDateString();
-    
+
     // Today's workouts
     if (this.data.workouts && this.data.workouts.length) {
       calendarMap[todayStr] = [...this.data.workouts];
     }
-    
+
     // Historical workouts from dailyHistory
     if (this.data.dailyHistory) {
       for (const [dateKey, dayData] of Object.entries(this.data.dailyHistory)) {

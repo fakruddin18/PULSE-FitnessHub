@@ -4,71 +4,71 @@
 
 // Predefined Workout Routines Library with Local Real Workout Photography
 const ROUTINES = [
-  { 
-    id: 1, 
-    name: 'Full-Body Core Shred', 
-    category: 'HIIT', 
-    duration: 25, 
-    calories: 280, 
-    difficulty: 'Intermediate', 
-    icon: '⚡', 
+  {
+    id: 1,
+    name: 'Full-Body Core Shred',
+    category: 'HIIT',
+    duration: 25,
+    calories: 280,
+    difficulty: 'Intermediate',
+    icon: '⚡',
     image: 'images/workouts/core.jpg',
-    desc: 'High-intensity bodyweight intervals targeting abs, glutes, and cardiovascular endurance.' 
+    desc: 'High-intensity bodyweight intervals targeting abs, glutes, and cardiovascular endurance.'
   },
-  { 
-    id: 2, 
-    name: 'Upper Body Dumbbell Power', 
-    category: 'Strength', 
-    duration: 45, 
-    calories: 360, 
-    difficulty: 'Advanced', 
-    icon: '🏋️', 
+  {
+    id: 2,
+    name: 'Upper Body Dumbbell Power',
+    category: 'Strength',
+    duration: 45,
+    calories: 360,
+    difficulty: 'Advanced',
+    icon: '🏋️',
     image: 'images/workouts/upper.jpg',
-    desc: 'Chest press, shoulder raises, dumbbell rows, and bicep burnout for hypertrophy.' 
+    desc: 'Chest press, shoulder raises, dumbbell rows, and bicep burnout for hypertrophy.'
   },
-  { 
-    id: 3, 
-    name: '5K Tempo Pace Run', 
-    category: 'Cardio', 
-    duration: 30, 
-    calories: 340, 
-    difficulty: 'Intermediate', 
-    icon: '🏃', 
+  {
+    id: 3,
+    name: '5K Tempo Pace Run',
+    category: 'Cardio',
+    duration: 30,
+    calories: 340,
+    difficulty: 'Intermediate',
+    icon: '🏃',
     image: 'images/workouts/run.jpg',
-    desc: 'Sustained aerobic intervals with negative split builds and high calorie burn.' 
+    desc: 'Sustained aerobic intervals with negative split builds and high calorie burn.'
   },
-  { 
-    id: 4, 
-    name: 'Morning Spine & Hip Mobility', 
-    category: 'Mobility', 
-    duration: 20, 
-    calories: 110, 
-    difficulty: 'Beginner', 
-    icon: '🧘', 
+  {
+    id: 4,
+    name: 'Morning Spine & Hip Mobility',
+    category: 'Mobility',
+    duration: 20,
+    calories: 110,
+    difficulty: 'Beginner',
+    icon: '🧘',
     image: 'images/workouts/mobility.jpg',
-    desc: 'Gentle flow restoring hip flexor flexibility, spinal decompression, and joint longevity.' 
+    desc: 'Gentle flow restoring hip flexor flexibility, spinal decompression, and joint longevity.'
   },
-  { 
-    id: 5, 
-    name: 'Leg Day Hypertrophy', 
-    category: 'Strength', 
-    duration: 50, 
-    calories: 420, 
-    difficulty: 'Advanced', 
-    icon: '🔥', 
+  {
+    id: 5,
+    name: 'Leg Day Hypertrophy',
+    category: 'Strength',
+    duration: 50,
+    calories: 420,
+    difficulty: 'Advanced',
+    icon: '🔥',
     image: 'images/workouts/legs.jpg',
-    desc: 'Deep squats, Romanian deadlifts, Bulgarian split squats, and calf burnout.' 
+    desc: 'Deep squats, Romanian deadlifts, Bulgarian split squats, and calf burnout.'
   },
-  { 
-    id: 6, 
-    name: 'Tabata Sprint Circuit', 
-    category: 'HIIT', 
-    duration: 16, 
-    calories: 230, 
-    difficulty: 'Expert', 
-    icon: '⚡', 
+  {
+    id: 6,
+    name: 'Tabata Sprint Circuit',
+    category: 'HIIT',
+    duration: 16,
+    calories: 230,
+    difficulty: 'Expert',
+    icon: '⚡',
     image: 'images/workouts/tabata.jpg',
-    desc: 'Ultra-fast 20s all-out maximal burst followed by 10s recovery across 8 grueling rounds.' 
+    desc: 'Ultra-fast 20s all-out maximal burst followed by 10s recovery across 8 grueling rounds.'
   }
 ];
 
@@ -220,9 +220,6 @@ document.addEventListener('pulse:page-ready-workouts', () => {
   });
 });
 
-/* ==========================================================================
-   Interval Timer Logic
-   ========================================================================== */
 function setupTimer() {
   const toggleBtn = document.getElementById('timerToggleBtn');
   const resetBtn = document.getElementById('timerResetBtn');
@@ -373,7 +370,7 @@ async function finishTimerSession() {
 function updateTimerDisplay() {
   const m = Math.floor(secondsLeft / 60);
   const s = secondsLeft % 60;
-  document.getElementById('timerDisplay').textContent = 
+  document.getElementById('timerDisplay').textContent =
     `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 
   const phaseBadge = document.getElementById('timerPhase');
@@ -387,9 +384,6 @@ function updateTimerDisplay() {
   document.getElementById('timerSetCount').textContent = `${currentSet} / ${timerConfig.totalSets}`;
 }
 
-/* ==========================================================================
-   Routines Catalog & Logging
-   ========================================================================== */
 function setupCategoryFilters() {
   const filterBtns = document.querySelectorAll('.filter-btn');
   filterBtns.forEach(btn => {
@@ -403,8 +397,8 @@ function setupCategoryFilters() {
 
 function renderRoutines(category) {
   const grid = document.getElementById('routinesGrid');
-  const filtered = category === 'all' 
-    ? ROUTINES 
+  const filtered = category === 'all'
+    ? ROUTINES
     : ROUTINES.filter(r => r.category === category);
 
   grid.innerHTML = filtered.map(r => `

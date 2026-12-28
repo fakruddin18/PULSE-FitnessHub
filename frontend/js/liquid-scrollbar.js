@@ -47,8 +47,8 @@
   };
 
   function getActiveTheme() {
-    const attr = document.documentElement.getAttribute('data-accent') || 
-                 localStorage.getItem('pulse_accent') || 
+    const attr = document.documentElement.getAttribute('data-accent') ||
+                 localStorage.getItem('pulse_accent') ||
                  'cyan';
     return THEME_PALETTES[attr] || THEME_PALETTES.cyan;
   }
@@ -60,8 +60,8 @@
 
     reset(width, maxLevel, initial = false) {
       this.x = 2 + Math.random() * Math.max(1, width - 4);
-      this.y = initial 
-        ? Math.random() * Math.max(15, maxLevel) 
+      this.y = initial
+        ? Math.random() * Math.max(15, maxLevel)
         : Math.min(maxLevel + Math.random() * 8, maxLevel);
       this.r = 0.7 + Math.random() * 1.3;
       this.speed = 0.35 + Math.random() * 0.8;
@@ -343,8 +343,8 @@
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(w, 0);
-      const rightY1 = baseLevel + 
-        Math.sin(w * freq + this.phase) * this.amp + 
+      const rightY1 = baseLevel +
+        Math.sin(w * freq + this.phase) * this.amp +
         Math.cos(w * freq * 1.8 + this.phase * 1.3) * (this.amp * 0.45);
       ctx.lineTo(w, Math.min(h, rightY1));
 

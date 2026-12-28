@@ -34,7 +34,7 @@
           console.log('[Pulse PWA] Service Worker registered with scope:', reg.scope);
           // Check for worker updates immediately on page load
           reg.update();
-          
+
           reg.addEventListener('updatefound', () => {
             const installingWorker = reg.installing;
             if (!installingWorker) return;

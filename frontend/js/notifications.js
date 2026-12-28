@@ -136,7 +136,7 @@
               <div class="notif-item-desc">${n.description}</div>
               ${n.action ? `
                 <div style="margin-top: 6px;">
-                  ${n.action.type === 'link' 
+                  ${n.action.type === 'link'
                     ? `<a href="${n.action.href}" class="notif-action-pill-btn">${n.action.label}</a>`
                     : `<button type="button" class="notif-action-pill-btn" data-action="${n.action.type}" data-notif-id="${n.id}">${n.action.label}</button>`
                   }
@@ -194,7 +194,7 @@
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           const isOpen = dropdown.classList.contains('active');
-          
+
           // Close other open dropdowns first
           document.querySelectorAll('.notif-dropdown-card.active').forEach(d => {
             if (d !== dropdown) d.classList.remove('active');

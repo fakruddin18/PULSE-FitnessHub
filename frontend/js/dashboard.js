@@ -228,7 +228,6 @@ function renderDashboard(dateStr = currentSelectedDate) {
   const overallEl = document.getElementById('overallScore');
   if (overallEl) overallEl.textContent = `${overall}%`;
 
-  // Feature 2: Trigger celebration if 100% achieved today
   if (overall >= 100 && isToday) {
     const celebratedKey = `pulse_celebrated_${dateStr}`;
     if (!sessionStorage.getItem(celebratedKey)) {
@@ -310,8 +309,8 @@ function renderGoalSummary(dateStr) {
       </div>
 
       <div class="goal-item-remaining">
-        ${item.completed 
-          ? `<span style="color: #34d399; font-weight: 700;">✓ Goal Completed</span>` 
+        ${item.completed
+          ? `<span style="color: #34d399; font-weight: 700;">✓ Goal Completed</span>`
           : `<span>${item.remaining.toLocaleString()} ${item.unit} remaining</span>`}
       </div>
     </div>
@@ -328,8 +327,8 @@ function renderComparison(period = '7d') {
   const waterBadge = document.getElementById('cmpWaterBadge');
 
   if (titleEl) {
-    titleEl.textContent = period === '30d' 
-      ? 'Monthly Activity vs Previous 30 Days' 
+    titleEl.textContent = period === '30d'
+      ? 'Monthly Activity vs Previous 30 Days'
       : 'Weekly Activity vs Previous 7 Days';
   }
 
@@ -522,8 +521,8 @@ function setupInteractiveRings() {
     }
 
     if (adviceEl) {
-      adviceEl.textContent = rem > 0 
-        ? `${meta.advice} You need ${rem.toLocaleString()} ${meta.unit} more to close this ring today.` 
+      adviceEl.textContent = rem > 0
+        ? `${meta.advice} You need ${rem.toLocaleString()} ${meta.unit} more to close this ring today.`
         : `Outstanding job! You have fully closed the ${meta.name} ring for this date.`;
     }
 
@@ -596,7 +595,6 @@ function setupQuickActions() {
     });
   }
 
-  // Feature 3: One-Tap Quick Hydration (+250ml 💧) on Rings Card
   const quickDrinkBtn = document.getElementById('quickDrinkBtn');
   const quickDrinkHeaderBtn = document.getElementById('quickDrinkHeaderBtn');
 
@@ -612,7 +610,6 @@ function setupQuickActions() {
     quickDrinkHeaderBtn.addEventListener('click', handleQuickDrink);
   }
 
-  // Feature 2: Clicking the Center Ring Badge triggers celebration anytime
   const centerStats = document.querySelector('.rings-center-stats');
   const overallScoreEl = document.getElementById('overallScore');
 
