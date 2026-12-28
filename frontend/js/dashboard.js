@@ -34,7 +34,6 @@ document.addEventListener('pulse:page-ready-dashboard', () => {
   });
 });
 
-// 2.1 Date Selector Implementation (Neon Animated Controller)
 function setupDateSelector() {
   const dateInput = document.getElementById('dashboardDatePicker');
   const dateLabel = document.getElementById('dashboardDateLabel');
@@ -212,7 +211,6 @@ function renderDashboard(dateStr = currentSelectedDate) {
   document.getElementById('barWater').style.width = `${pWater}%`;
   document.getElementById('barTime').style.width = `${pTime}%`;
 
-  // Concentric SVG Rings (3D Tubular Neon)
   updateRing('ringCalories', 691, pCal);
   updateRing('ringCaloriesGlow', 691, pCal);
   updateRing('ringTime', 553, pTime);
@@ -706,7 +704,6 @@ function playCelebrationFanfare() {
       osc.start(now + n.t);
       osc.stop(now + n.t + n.d);
 
-      // Shimmer Harmonic (sparkling chime overlay)
       const shimmer = ctx.createOscillator();
       const shimmerGain = ctx.createGain();
       shimmer.type = 'sine';
@@ -727,7 +724,6 @@ function playCelebrationFanfare() {
   }
 }
 
-// Feature 2: Ring Completion Neon Confetti Engine
 let isCelebrationRunning = false;
 function triggerRingCelebration(isManual = false) {
   // Always play the fanfare sound immediately on click

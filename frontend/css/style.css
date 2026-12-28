@@ -13,11 +13,11 @@
   --border-focus: #a855f7;
 
   /* Accent Colors */
-  --accent-primary: #a855f7;    /* Vibrant Purple Neon */
-  --accent-cyan: #06b6d4;       /* Water / Hydration Neon */
-  --accent-teal: #10b981;       /* Steps / Exercise Neon */
+  --accent-primary: #a855f7;    
+  --accent-cyan: #06b6d4;       
+  --accent-teal: #10b981;       
   --accent-orange: #f59e0b;     /* Fire / Energy */
-  --accent-pink: #ec4899;       /* Move / Calories Neon */
+  --accent-pink: #ec4899;       
   --accent-blue: #3b82f6;       /* Activity Flow */
 
   --text-main: #f8fafc;
@@ -70,7 +70,6 @@ body[data-accent="cyan"] {
   --theme-highlight: #38bdf8;
 }
 
-/* 3. Royal Purple Theme (Cyberpunk Violet) */
 [data-accent="purple"],
 html[data-accent="purple"],
 body[data-accent="purple"] {
@@ -84,7 +83,6 @@ body[data-accent="purple"] {
   --theme-highlight: #c084fc;
 }
 
-/* 4. Rose Neon Theme (Hot Pink) */
 [data-accent="rose"],
 html[data-accent="rose"],
 body[data-accent="rose"] {
@@ -608,7 +606,6 @@ body,
   display: none !important;
 }
 
-/* Notification Dropdown Card (Cyberpunk Glassmorphism) */
 .notif-dropdown-card {
   position: absolute;
   top: calc(100% + 12px);
@@ -957,7 +954,6 @@ body,
   margin-top: 4px;
 }
 
-/* Base Neon Card */
 .neon-card {
   background: rgba(13, 18, 35, 0.85);
   backdrop-filter: blur(20px);
@@ -984,7 +980,6 @@ body,
   align-items: stretch;
 }
 
-/* Rings Card - Cybernetic 3D Holographic Edition */
 .target-rings-card {
   padding: 22px 24px 18px;
   position: relative;
@@ -1002,7 +997,6 @@ body,
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
-/* Star Dust Ambient Overlay */
 .target-rings-card::before {
   content: '';
   position: absolute;
@@ -1098,7 +1092,6 @@ body,
   z-index: 2;
 }
 
-/* 3D Holographic Perspective Tilt */
 .rings-svg-wrapper {
   position: relative;
   width: 240px;
@@ -1317,7 +1310,6 @@ body,
   overflow: visible !important;
 }
 
-/* Ambient Bottom Cyber Wave & Star Sparkle */
 .rings-bottom-waves {
   position: relative;
   margin-top: 6px;
@@ -2488,11 +2480,6 @@ body,
     display: none;
   }
 }
-
-/* ==========================================================================
-   Outcrowd-Inspired Futuristic Health & Biometrics Showcase System
-   Adapted exclusively with Pulse Fitness Hub Data & Ecosystem
-   ========================================================================== */
 
 .section-badge-pill {
   display: inline-flex;
@@ -3686,7 +3673,6 @@ body,
     padding: 4px 10px !important;
   }
 
-  /* Rings 3D Card on Mobile: Stack 3D Tube & Metrics Vertically */
   .target-rings-card {
     padding: 16px 14px 14px !important;
     width: 100% !important;
@@ -4098,7 +4084,6 @@ body,
    Goal Summary, Interactive Rings & Daily Insights)
    ========================================================================== */
 
-/* 2.1 Neon Date Controller Card & Animated UI */
 .neon-date-controller-card {
   position: relative;
   display: inline-flex;
@@ -4119,7 +4104,6 @@ body,
   box-shadow: 0 10px 35px rgba(0, 0, 0, 0.65), 0 0 30px rgba(6, 182, 212, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
-/* Ambient Neon Glow Behind Card */
 .neon-date-glow-halo {
   position: absolute;
   inset: -2px;
@@ -4203,7 +4187,6 @@ body,
   }
 }
 
-/* Neon Vertical Divider */
 .neon-date-v-divider {
   width: 1px;
   height: 24px;
@@ -4325,7 +4308,6 @@ body,
   z-index: 2;
 }
 
-/* Neon Jump to Today Button */
 .neon-jump-today-btn {
   background: linear-gradient(135deg, #10b981, #06b6d4);
   border: none;
@@ -4352,7 +4334,6 @@ body,
   transform: scale(1.04);
 }
 
-/* Historical Mode Notice Banner (Neon Upgrade) */
 .historical-date-banner {
   display: none;
   background: linear-gradient(135deg, rgba(30, 27, 75, 0.85), rgba(15, 23, 42, 0.95));
@@ -4930,9 +4911,6 @@ body,
   }
 }
 
-/* ==========================================================================
-   Feature 2: Celebration Canvas & Neon Confetti Burst
-   ========================================================================== */
 #celebrationCanvas {
   position: fixed;
   inset: 0;

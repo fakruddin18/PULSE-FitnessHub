@@ -1965,7 +1965,6 @@ window.showToast = function(msg) {
 };
 
 // ==========================================================================
-// Fluid Neon Aqua Water Scrollbar Motion Controller
 // (Recent Activity Timeline, Notification Center & Universal Page Scrollbars)
 // ==========================================================================
 (function setupWaterScrollMotion() {

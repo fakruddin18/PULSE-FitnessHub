@@ -1,20 +1,8 @@
-/**
- * Pulse Fitness & Wellness Hub - Liquid Vertical Scrollbar System
- * Physics-inspired glass cylinder filled with glowing neon fluid.
- * 
- * Features:
- * - Dual-layer sinusoidal wave simulation with luminous meniscus crest
- * - Scroll velocity-reactive sloshing momentum
- * - Buoyant micro-bubbles rising through the fluid column
- * - Click & drag scrubbing at 60fps
- * - Clean glass tube design without percentage badges
- * - Auto-adapting cyberpunk neon theme palettes (Neon Aqua, Bio Emerald, Cyber Plasma, Solar Magma)
- */
+
 
 (function() {
   'use strict';
 
-  // Cyberpunk Color Palettes
   const THEME_PALETTES = {
     cyan: {
       name: 'Neon Aqua',
@@ -65,7 +53,6 @@
     return THEME_PALETTES[attr] || THEME_PALETTES.cyan;
   }
 
-  // Effervescent Micro-Bubble Particle
   class MicroBubble {
     constructor(width, maxLevel) {
       this.reset(width, maxLevel, true);
@@ -395,7 +382,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // 4. Vertical Neon Laser Rim on the right
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(w - 1.2, 0);
