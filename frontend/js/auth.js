@@ -577,10 +577,39 @@ welcomeUser.innerHTML = user
     }
   });
 
-  // Initialize on DOM load
-  window.addEventListener('DOMContentLoaded', () => {
+  // Initialize on DOM load. New visitors see account creation first, while
+  // existing server sessions continue directly into the application.
+  window.addEventListener('DOMContentLoaded', async () => {
     createAuthModal();
-    PulseAuth.refreshSession();
+
+    let user = null;
+    try {
+      user = await PulseAuth.refreshSession();
+    } catch (err) {
+      console.warn('[PulseAuth] Session check failed during startup:', err.message);
+    }
+    if (user) return;
+
+    // Do not block an offline launch; preserve guest/offline recovery access.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    // Show the welcome prompt once per browser tab/session, not on every page
+    // navigation. The close control still allows users to continue as guests.
+    let alreadyPrompted = false;
+    try {
+      alreadyPrompted = window.sessionStorage.getItem('pulse_signup_prompted') === '1';
+    } catch (err) {
+      console.warn('[PulseAuth] Could not read signup prompt state:', err.message);
+    }
+
+    if (!alreadyPrompted) {
+      try {
+        window.sessionStorage.setItem('pulse_signup_prompted', '1');
+      } catch (err) {
+        console.warn('[PulseAuth] Could not save signup prompt state:', err.message);
+      }
+      PulseAuth.showModal('register');
+    }
   });
 
   window.PulseAuth = PulseAuth;
