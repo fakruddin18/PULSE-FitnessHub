@@ -8,7 +8,7 @@ function escapeHtml(text) {
   return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('pulse:page-ready-settings', () => {
   loadCurrentSettings();
   setupGoalsForm();
   setupThemePicker();

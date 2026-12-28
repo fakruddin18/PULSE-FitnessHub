@@ -1,5 +1,5 @@
 // Pulse Fitness & Wellness Hub - Service Worker
-const CACHE_NAME = 'pulse-fitness-v38';
+const CACHE_NAME = 'pulse-fitness-v39';
 
 const STATIC_ASSETS = [
   './',
@@ -22,6 +22,7 @@ const STATIC_ASSETS = [
   './js/settings.js',
   './js/notifications.js',
   './js/pwa.js',
+  './js/mobile-navigation.js',
   './manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',
@@ -108,6 +109,21 @@ self.addEventListener('fetch', (event) => {
             headers: { 'Content-Type': 'text/plain' }
           });
         })
+    );
+    return;
+  }
+
+  // Internal mobile SPA page requests: serve the pre-cached HTML immediately.
+  // The cache is refreshed whenever the service-worker version changes.
+  if (req.mode !== 'navigate' && /(index|workouts|nutrition|analytics|settings)\.html$/.test(url.pathname)) {
+    event.respondWith(
+      caches.match(req).then((cached) => cached || fetch(req).then((response) => {
+        if (response && response.status === 200) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+        }
+        return response;
+      }))
     );
     return;
   }
