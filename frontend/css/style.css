@@ -5340,3 +5340,84 @@ body,
     display: none !important;
   }
 }
+
+/* Mobile header controls: keep Sync and Notifications fully visible. */
+@media (max-width: 768px) {
+  .top-bar-controls,
+  .top-actions-strip {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    align-items: center !important;
+    justify-items: stretch !important;
+    gap: 10px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+  }
+
+  .top-bar-controls > .pulse-sync-pill,
+  .top-actions-strip > .pulse-sync-pill {
+    grid-column: 1;
+    justify-self: start;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .top-bar-controls > .notif-wrapper,
+  .top-actions-strip > .notif-wrapper {
+    grid-column: 2;
+    justify-self: end;
+    min-width: 40px;
+  }
+
+  .top-bar-controls > .pulse-header-install-btn,
+  .top-actions-strip > .pulse-header-install-btn,
+  .top-bar-controls > #quickLogBtn {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .pulse-sync-popover {
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    top: auto !important;
+    bottom: calc(84px + env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    box-sizing: border-box !important;
+    z-index: 10030 !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .top-bar-controls,
+  .top-actions-strip {
+    gap: 8px !important;
+  }
+
+  .pulse-sync-pill {
+    padding: 7px 8px !important;
+    font-size: 0.68rem !important;
+  }
+
+  .notif-bell-btn {
+    width: 42px !important;
+    height: 42px !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .notif-dropdown-card {
+    position: absolute !important;
+    top: calc(100% + 10px) !important;
+    right: 0 !important;
+    left: auto !important;
+    width: min(360px, calc(100vw - 28px)) !important;
+    max-width: calc(100vw - 28px) !important;
+  }
+}
