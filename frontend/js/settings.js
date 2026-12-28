@@ -8,6 +8,11 @@ function escapeHtml(text) {
   return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
 }
 
+document.addEventListener('pulse:page-activated', (event) => {
+  if (event.detail?.page !== 'settings.html') return;
+  loadCurrentSettings();
+});
+
 document.addEventListener('pulse:page-ready-settings', () => {
   loadCurrentSettings();
   setupGoalsForm();

@@ -1,5 +1,5 @@
 // Pulse Fitness & Wellness Hub - Service Worker
-const CACHE_NAME = 'pulse-fitness-v40';
+const CACHE_NAME = 'pulse-fitness-v41';
 
 const STATIC_ASSETS = [
   './',

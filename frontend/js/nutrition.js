@@ -101,6 +101,11 @@ function getAllFoods() {
 let currentSelectedFood = null;
 let selectedNutritionDate = '';
 
+document.addEventListener('pulse:page-activated', (event) => {
+  if (event.detail?.page !== 'nutrition.html') return;
+  renderNutritionView();
+});
+
 document.addEventListener('pulse:page-ready-nutrition', () => {
   selectedNutritionDate = pulseStore.getTodayDateString();
   setupNutritionDatePicker();

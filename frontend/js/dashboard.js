@@ -19,6 +19,12 @@ function formatLocalDate(d) {
   return `${y}-${m}-${day}`;
 }
 
+document.addEventListener('pulse:page-activated', (event) => {
+  if (event.detail?.page !== 'index.html') return;
+  renderDashboard(currentSelectedDate);
+  renderComparison(currentPeriod);
+});
+
 document.addEventListener('pulse:page-ready-dashboard', () => {
   currentSelectedDate = pulseStore.getTodayDateString();
   setupDateSelector();

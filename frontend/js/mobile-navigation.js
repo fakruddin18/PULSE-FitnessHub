@@ -106,7 +106,11 @@
       void nextView.main.offsetWidth;
       nextView.main.classList.add('pulse-view-enter');
 
+      const scriptWasLoaded = loadedScripts.has(page);
       await loadPageScript(page);
+      if (scriptWasLoaded) {
+        document.dispatchEvent(new CustomEvent('pulse:page-activated', { detail: { page } }));
+      }
     } catch (error) {
       console.warn('[Pulse Navigation] Switching view failed; using normal page navigation.', error);
       location.href = page;

@@ -198,6 +198,14 @@ function escapeHtml(text) {
   return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
 }
 
+document.addEventListener('pulse:page-activated', (event) => {
+  if (event.detail?.page !== 'workouts.html') return;
+  const activeFilter = document.querySelector('.filter-btn.active');
+  renderRoutines(activeFilter?.dataset.cat || 'all');
+  renderCustomWorkouts();
+  renderWorkoutLog();
+});
+
 document.addEventListener('pulse:page-ready-workouts', () => {
   setupTimer();
   renderRoutines('all');
