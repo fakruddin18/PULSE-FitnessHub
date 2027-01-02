@@ -350,7 +350,25 @@
       transform: scale(1.02);
       box-shadow: 0 6px 20px rgba(16, 185, 129, 0.55);
     }
-  </style>
+      .routine-guide-btn { width: 100%; padding: 9px 16px; margin-bottom: 8px; border-radius: var(--radius-pill); border: 1px solid rgba(6, 182, 212, 0.55); background: rgba(6, 182, 212, 0.14); color: #bae6fd; font-size: 0.84rem; font-weight: 700; cursor: pointer; }
+    .routine-guide-btn:hover { background: rgba(6, 182, 212, 0.25); }
+    .routine-guide-dialog { width: min(620px, calc(100% - 28px)); max-height: min(82vh, 760px); padding: 0; border: 1px solid rgba(6, 182, 212, 0.35); border-radius: 20px; background: #0b1220; color: #e2e8f0; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65); }
+    .routine-guide-dialog::backdrop { background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(5px); }
+    .routine-guide-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 22px; border-bottom: 1px solid rgba(148, 163, 184, 0.18); }
+    .routine-guide-header h2 { margin: 0; color: #fff; font-size: 1.2rem; }
+    .routine-guide-close { flex: 0 0 auto; width: 36px; height: 36px; border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 50%; background: rgba(148, 163, 184, 0.1); color: #fff; font-size: 1.25rem; cursor: pointer; }
+    .routine-guide-content { padding: 18px 22px 24px; overflow-y: auto; max-height: calc(min(82vh, 760px) - 78px); line-height: 1.6; }
+    .routine-guide-summary { margin-top: 0; color: #cbd5e1; }
+    .routine-guide-facts { display: grid; gap: 10px; padding: 14px; margin: 16px 0 22px; border: 1px solid rgba(6, 182, 212, 0.2); border-radius: 12px; background: rgba(6, 182, 212, 0.07); }
+    .routine-guide-facts p { display: grid; gap: 2px; margin: 0; }
+    .routine-guide-facts strong, .routine-guide-content h3 { color: #67e8f9; }
+    .routine-guide-content h3 { margin: 20px 0 8px; font-size: 1rem; }
+    .routine-guide-content ol, .routine-guide-content ul { padding-left: 22px; margin: 8px 0 16px; }
+    .routine-guide-content li { padding-left: 4px; margin-bottom: 8px; }
+    .routine-guide-plan { padding: 12px 14px; border-radius: 10px; background: rgba(16, 185, 129, 0.1); }
+    .routine-guide-safety { color: #fbbf24; font-size: 0.86rem; }
+    @media (max-width: 480px) { .routine-guide-header, .routine-guide-content { padding-left: 16px; padding-right: 16px; } }
+</style>
 </head>
 <body>
 
@@ -608,6 +626,14 @@
     <div class="routines-grid" id="routinesGrid">
       <!-- Populated via workouts.js -->
     </div>
+
+    <dialog id="routineGuideDialog" class="routine-guide-dialog" aria-labelledby="routineGuideTitle">
+      <div class="routine-guide-header">
+        <h2 id="routineGuideTitle">Workout instructions</h2>
+        <button type="button" class="routine-guide-close" aria-label="Close instructions" onclick="document.getElementById('routineGuideDialog').close()">&times;</button>
+      </div>
+      <div class="routine-guide-content" id="routineGuideContent"></div>
+    </dialog>
 
     <div class="card" style="margin-bottom: 24px;">
       <div class="card-header">

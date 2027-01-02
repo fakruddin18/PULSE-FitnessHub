@@ -72,6 +72,120 @@ const ROUTINES = [
   }
 ];
 
+const ROUTINE_GUIDES = {
+  "1": {
+    "muscles": "Core, chest, shoulders, glutes and legs",
+    "equipment": "Exercise mat (optional)",
+    "steps": [
+      "Warm up with marching, arm circles and bodyweight squats for 5 minutes.",
+      "Do bodyweight squats for 40 seconds, keeping knees in line with toes.",
+      "Do controlled push-ups for 40 seconds; use an incline or knee variation if needed.",
+      "Do mountain climbers for 40 seconds while keeping hips steady.",
+      "Hold a forearm plank for up to 40 seconds without letting your lower back sag.",
+      "Rest for 60 seconds and repeat at a controlled pace.",
+      "Finish with 3-5 minutes of easy walking and gentle stretching."
+    ],
+    "mistakes": [
+      "Rushing repetitions and losing control.",
+      "Letting hips sag during push-ups or planks.",
+      "Holding your breath."
+    ],
+    "plan": "Begin with 2 rounds. Build up to 3 as your form improves."
+  },
+  "2": {
+    "muscles": "Chest, shoulders, upper back and biceps",
+    "equipment": "Dumbbells and a stable bench or exercise mat",
+    "steps": [
+      "Warm up your shoulders and upper body for 5 minutes.",
+      "Dumbbell floor or bench press: 3 sets of 8-12 controlled repetitions.",
+      "Shoulder press: 2-3 sets of 8-10 repetitions.",
+      "One-arm dumbbell row: 3 sets of 10 repetitions per side.",
+      "Dumbbell biceps curl: 2 sets of 10-12 repetitions.",
+      "Rest 60-90 seconds between sets and use a weight you can control.",
+      "Finish with gentle chest, shoulder and arm stretches."
+    ],
+    "mistakes": [
+      "Swinging weights to finish a repetition.",
+      "Arching the lower back during presses.",
+      "Using weights that make you lose control."
+    ],
+    "plan": "Start with light-to-moderate weights and maintain good form."
+  },
+  "3": {
+    "muscles": "Heart and lungs, glutes, calves and leg muscles",
+    "equipment": "Running shoes and a safe, level route",
+    "steps": [
+      "Walk briskly or jog easily for 5 minutes.",
+      "Run at a comfortably hard pace for 5 minutes; you should still be able to say a short sentence.",
+      "Jog easily for 2 minutes.",
+      "Repeat the 5-minute run and 2-minute easy jog two more times.",
+      "Cool down with 5 minutes of easy walking.",
+      "Use walk-jog intervals if you are new to running."
+    ],
+    "mistakes": [
+      "Starting too fast.",
+      "Taking very long strides.",
+      "Skipping the warm-up or cool-down."
+    ],
+    "plan": "Keep the effort controlled rather than sprinting. Reduce intervals if 30 minutes is too much."
+  },
+  "4": {
+    "muscles": "Hips, glutes, upper back and trunk-supporting muscles",
+    "equipment": "Exercise mat (optional)",
+    "steps": [
+      "Cat-cow: slowly round and extend your back for 8 repetitions.",
+      "Half-kneeling hip-flexor stretch: hold 20-30 seconds per side without forcing it.",
+      "Side-lying thoracic rotation: do 6-8 slow repetitions per side.",
+      "Glute bridges: do 10-12 repetitions, lifting only as high as feels comfortable.",
+      "Rest in child's pose or another comfortable position for 20-30 seconds.",
+      "Repeat once, staying within a comfortable range."
+    ],
+    "mistakes": [
+      "Forcing a stretch or bouncing.",
+      "Moving quickly instead of breathing steadily.",
+      "Continuing through sharp or increasing pain."
+    ],
+    "plan": "Move gently and keep every repetition comfortable. Skip any uncomfortable movement."
+  },
+  "5": {
+    "muscles": "Quadriceps, hamstrings, glutes and calves",
+    "equipment": "Dumbbells (optional) and a stable exercise surface",
+    "steps": [
+      "Warm up for 5-8 minutes with brisk walking and easy bodyweight squats.",
+      "Squats: 3 sets of 8-10 repetitions, keeping feet planted.",
+      "Romanian deadlift: 3 sets of 8-10 repetitions with a light weight and neutral back.",
+      "Supported split squats: 2 sets of 8 repetitions per leg.",
+      "Standing calf raises: 3 sets of 12-15 repetitions.",
+      "Rest 60-90 seconds between sets and reduce weight if form changes.",
+      "Cool down with easy walking and gentle leg stretches."
+    ],
+    "mistakes": [
+      "Allowing knees to collapse inward.",
+      "Rounding the back during the hip hinge.",
+      "Adding weight before the movement is controlled."
+    ],
+    "plan": "Start with bodyweight or light weights. Increase resistance gradually."
+  },
+  "6": {
+    "muscles": "Legs, glutes and cardiovascular system",
+    "equipment": "Clear, level running area and supportive shoes",
+    "steps": [
+      "Warm up for 8-10 minutes with brisk walking, easy jogging and dynamic leg movements.",
+      "Move quickly for 20 seconds at a challenging but controlled pace.",
+      "Recover by walking slowly for 10 seconds.",
+      "Repeat for up to 8 rounds.",
+      "Walk easily for 5 minutes to cool down.",
+      "If sprinting is unfamiliar, use a fast walk or gentle jog instead."
+    ],
+    "mistakes": [
+      "Starting at maximum speed before warming up.",
+      "Sprinting on slippery or uneven ground.",
+      "Continuing when running form breaks down."
+    ],
+    "plan": "This is advanced. Begin with fewer rounds; do not make every effort an all-out sprint."
+  }
+};
+
 // Web Audio API Synthesizer Engine for Workout Audio Cues
 let audioCtx = null;
 let isAudioMuted = false;
@@ -431,6 +545,9 @@ function renderRoutines(category) {
               <span>⏱️ <strong>${r.duration} mins</strong></span>
               <span style="color: #f59e0b;">🔥 <strong>~${r.calories} kcal</strong></span>
             </div>
+            <button type="button" class="routine-guide-btn" onclick="event.stopPropagation(); showRoutineGuide(${r.id});">
+              <span>How to Perform</span>
+            </button>
             <button class="routine-card-btn" onclick="event.stopPropagation(); logRoutine(${r.id});">
               <span>Log Completed ⚡</span>
             </button>
@@ -441,6 +558,24 @@ function renderRoutines(category) {
   `).join('');
 }
 
+window.showRoutineGuide = function(routineId) {
+  const routine = ROUTINES.find(item => item.id === Number(routineId));
+  const guide = ROUTINE_GUIDES[Number(routineId)];
+  const dialog = document.getElementById('routineGuideDialog');
+  const content = document.getElementById('routineGuideContent');
+  const title = document.getElementById('routineGuideTitle');
+  if (!routine || !guide || !dialog || !content) return;
+  title.textContent = routine.name;
+  content.innerHTML = '<p class="routine-guide-summary">' + escapeHtml(routine.desc) + '</p>' +
+    '<div class="routine-guide-facts"><p><strong>Target muscles</strong><span>' + escapeHtml(guide.muscles) + '</span></p>' +
+    '<p><strong>Equipment</strong><span>' + escapeHtml(guide.equipment) + '</span></p>' +
+    '<p><strong>Duration</strong><span>' + Number(routine.duration) + ' minutes - ' + escapeHtml(routine.difficulty) + '</span></p></div>' +
+    '<h3>Step-by-step instructions</h3><ol>' + guide.steps.map(step => '<li>' + escapeHtml(step) + '</li>').join('') + '</ol>' +
+    '<h3>Common mistakes to avoid</h3><ul>' + guide.mistakes.map(item => '<li>' + escapeHtml(item) + '</li>').join('') + '</ul>' +
+    '<p class="routine-guide-plan"><strong>Suggested plan:</strong> ' + escapeHtml(guide.plan) + '</p>' +
+    '<p class="routine-guide-safety">Stop if you feel sharp pain, dizziness or unusual discomfort. Adjust the routine to your fitness level.</p>';
+  if (!dialog.open) dialog.showModal();
+};
 window.logRoutine = async function(routineId) {
   const routine = ROUTINES.find(r => r.id === routineId);
   if (!routine) return;
