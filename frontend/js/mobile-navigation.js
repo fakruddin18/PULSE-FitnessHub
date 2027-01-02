@@ -29,7 +29,11 @@
   function rememberCurrentView() {
     const main = document.querySelector('.pulse-main-viewport');
     const nav = document.querySelector('.mobile-bottom-nav');
-    if (main && nav) views.set(currentPage, { main, nav, title: document.title });
+    const styles = Array.from(document.head.querySelectorAll('style[data-pulse-page-style]'))
+      .filter((style) => style.dataset.pulsePageStyle === currentPage)
+      .map((style) => style.textContent);
+
+    if (main && nav) views.set(currentPage, { main, nav, title: document.title, styles });
   }
 
   function loadPageScript(page) {
