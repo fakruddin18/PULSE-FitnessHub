@@ -565,6 +565,10 @@ window.showRoutineGuide = function(routineId) {
   const content = document.getElementById('routineGuideContent');
   const title = document.getElementById('routineGuideTitle');
   if (!routine || !guide || !dialog || !content) return;
+  if (!dialog.dataset.pulseScrollLockBound) {
+    dialog.dataset.pulseScrollLockBound = 'true';
+    dialog.addEventListener('close', () => document.body.classList.remove('routine-guide-open'));
+  }
   title.textContent = routine.name;
   content.innerHTML = '<p class="routine-guide-summary">' + escapeHtml(routine.desc) + '</p>' +
     '<div class="routine-guide-facts"><p><strong>Target muscles</strong><span>' + escapeHtml(guide.muscles) + '</span></p>' +
@@ -574,7 +578,10 @@ window.showRoutineGuide = function(routineId) {
     '<h3>Common mistakes to avoid</h3><ul>' + guide.mistakes.map(item => '<li>' + escapeHtml(item) + '</li>').join('') + '</ul>' +
     '<p class="routine-guide-plan"><strong>Suggested plan:</strong> ' + escapeHtml(guide.plan) + '</p>' +
     '<p class="routine-guide-safety">Stop if you feel sharp pain, dizziness or unusual discomfort. Adjust the routine to your fitness level.</p>';
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    document.body.classList.add('routine-guide-open');
+    dialog.showModal();
+  }
 };
 window.logRoutine = async function(routineId) {
   const routine = ROUTINES.find(r => r.id === routineId);
