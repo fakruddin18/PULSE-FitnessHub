@@ -200,6 +200,9 @@ function escapeHtml(text) {
 
 document.addEventListener('pulse:page-activated', (event) => {
   if (event.detail?.page !== 'workouts.html') return;
+  setupTimer();
+  setupCategoryFilters();
+  setupCustomWorkouts();
   const activeFilter = document.querySelector('.filter-btn.active');
   renderRoutines(activeFilter?.dataset.cat || 'all');
   renderCustomWorkouts();
@@ -229,7 +232,8 @@ function setupTimer() {
   updateTimerDisplay();
 
   // Sound Mute Toggle
-  if (soundToggleBtn) {
+  if (soundToggleBtn && !soundToggleBtn.dataset.pulseBound) {
+    soundToggleBtn.dataset.pulseBound = 'true';
     soundToggleBtn.addEventListener('click', () => {
       initAudioContext();
       isAudioMuted = !isAudioMuted;
@@ -252,22 +256,30 @@ function setupTimer() {
     });
   }
 
-  toggleBtn.addEventListener('click', () => {
+  if (toggleBtn && !toggleBtn.dataset.pulseBound) {
+    toggleBtn.dataset.pulseBound = 'true';
+    toggleBtn.addEventListener('click', () => {
     initAudioContext();
     if (isRunning) {
       pauseTimer();
     } else {
       startTimer();
     }
-  });
+    });
+  }
 
-  resetBtn.addEventListener('click', () => {
+  if (resetBtn && !resetBtn.dataset.pulseBound) {
+    resetBtn.dataset.pulseBound = 'true';
+    resetBtn.addEventListener('click', () => {
     initAudioContext();
     playGymCue('click');
     resetTimer();
-  });
+    });
+  }
 
   presetPills.forEach(pill => {
+    if (pill.dataset.pulseBound) return;
+    pill.dataset.pulseBound = 'true';
     pill.addEventListener('click', () => {
       initAudioContext();
       playGymCue('click');
@@ -387,6 +399,8 @@ function updateTimerDisplay() {
 function setupCategoryFilters() {
   const filterBtns = document.querySelectorAll('.filter-btn');
   filterBtns.forEach(btn => {
+    if (btn.dataset.pulseBound) return;
+    btn.dataset.pulseBound = 'true';
     btn.addEventListener('click', () => {
       filterBtns.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
@@ -461,6 +475,8 @@ function setupCustomWorkouts() {
   const form = document.getElementById('customWorkoutForm');
   if (!form) return;
 
+  if (form.dataset.pulseBound) return;
+  form.dataset.pulseBound = 'true';
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = document.getElementById('customWorkoutName').value.trim();
